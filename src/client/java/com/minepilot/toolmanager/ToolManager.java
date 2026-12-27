@@ -4,9 +4,13 @@ import com.minepilot.config.MinePilotConfig;
 import com.minepilot.core.AutomationController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.tags.ItemTags;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
@@ -148,34 +152,54 @@ public final class ToolManager {
 		);
 	}
 
+	private static final TagKey<Item> PICKAXES = itemTag("pickaxes");
+	private static final TagKey<Item> AXES = itemTag("axes");
+	private static final TagKey<Item> SHOVELS = itemTag("shovels");
+	private static final TagKey<Item> HOES = itemTag("hoes");
+
+	private static TagKey<Item> itemTag(String path) {
+		return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("minecraft", path));
+	}
+
 	public static boolean isTool(ItemStack stack) {
 		if (stack.isEmpty()) {
 			return false;
 		}
-		return stack.is(ItemTags.PICKAXES)
-			|| stack.is(ItemTags.AXES)
-			|| stack.is(ItemTags.SHOVELS)
-			|| stack.is(ItemTags.HOES)
-			|| stack.is(Items.SHEARS);
+		if (stack.is(PICKAXES) || stack.is(AXES) || stack.is(SHOVELS) || stack.is(HOES) || stack.is(Items.SHEARS)) {
+			return true;
+		}
+		String path = itemPath(stack);
+		return path.contains("pickaxe")
+			|| path.contains("shovel")
+			|| path.contains("shears")
+			|| path.contains("hoe")
+			|| path.endsWith("_axe")
+			|| path.equals("axe");
 	}
 
 	private static ToolFamily familyOf(ItemStack stack) {
-		if (stack.is(ItemTags.PICKAXES)) {
+		String path = itemPath(stack);
+		if (stack.is(PICKAXES) || path.contains("pickaxe")) {
 			return ToolFamily.PICKAXE;
 		}
-		if (stack.is(ItemTags.AXES)) {
+		if (stack.is(AXES) || path.endsWith("_axe") || path.equals("axe")) {
 			return ToolFamily.AXE;
 		}
-		if (stack.is(ItemTags.SHOVELS)) {
+		if (stack.is(SHOVELS) || path.contains("shovel")) {
 			return ToolFamily.SHOVEL;
 		}
-		if (stack.is(ItemTags.HOES)) {
+		if (stack.is(HOES) || path.contains("hoe")) {
 			return ToolFamily.HOE;
 		}
-		if (stack.is(Items.SHEARS)) {
+		if (stack.is(Items.SHEARS) || path.contains("shears")) {
 			return ToolFamily.SHEARS;
 		}
 		return ToolFamily.NONE;
+	}
+
+	private static String itemPath(ItemStack stack) {
+		Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+		return id == null ? "" : id.getPath();
 	}
 
 	private enum ToolFamily {

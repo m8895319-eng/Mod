@@ -101,7 +101,7 @@ public final class AutomationController {
 		Component text = Component.translatable(key);
 		SessionStats.lastNotice = text.getString();
 		if (mc.player != null) {
-			mc.gui.setOverlayMessage(text, false);
+			mc.gui.hud.setOverlayMessage(text, false);
 		}
 	}
 

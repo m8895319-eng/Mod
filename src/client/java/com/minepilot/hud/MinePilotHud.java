@@ -5,7 +5,6 @@ import com.minepilot.core.AutomationController;
 import com.minepilot.core.SessionStats;
 import com.minepilot.gui.GuiTheme;
 import com.minepilot.oreminer.OreMiner;
-import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -22,7 +21,7 @@ public final class MinePilotHud {
 	public static void extract(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
 		Minecraft mc = Minecraft.getInstance();
 		MinePilotConfig config = MinePilotConfig.INSTANCE;
-		if (!config.hudEnabled || mc.player == null || mc.options.hideGui) {
+		if (!config.hudEnabled || mc.player == null || mc.gui.hud.isHidden()) {
 			return;
 		}
 		if (mc.gui.screen() != null) {
@@ -42,7 +41,7 @@ public final class MinePilotHud {
 
 		float pulse = 1.0F;
 		if (config.animations && active && !AutomationController.paused) {
-			pulse = 0.75F + 0.25F * Mth.sin(Util.getMillis() / 420.0F);
+			pulse = 0.75F + 0.25F * Mth.sin(System.currentTimeMillis() / 420.0F);
 		}
 		int bg = GuiTheme.PANEL;
 		GuiTheme.fill(g, x, y, w, h, bg);
