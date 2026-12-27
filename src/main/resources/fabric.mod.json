@@ -1,0 +1,30 @@
+{
+	"schemaVersion": 1,
+	"id": "minepilot",
+	"version": "${version}",
+	"name": "MinePilot",
+	"description": "Single-player mining assistant: auto clicker, smart tool switching, and intelligent ore mining with a modern dark UI.",
+	"authors": [
+		"MinePilot"
+	],
+	"contact": {
+		"sources": "https://github.com/m8895319-eng/Mod"
+	},
+	"license": "MIT",
+	"icon": "assets/minepilot/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"main": [
+			"com.minepilot.MinePilot"
+		],
+		"client": [
+			"com.minepilot.client.MinePilotClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,116 @@
+package com.minepilot.gui;
+
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+
+/**
+ * Immediate-mode drawing helpers for the dark graphite MinePilot UI.
+ */
+public final class GuiTheme {
+	public static final int OVERLAY = 0xB008090C;
+	public static final int PANEL = 0xF2161A22;
+	public static final int PANEL_EDGE = 0x33262C38;
+	public static final int SIDEBAR = 0xE5101319;
+	public static final int INNER = 0xFF1E232C;
+	public static final int INNER_HOVER = 0xFF262C38;
+	public static final int ACCENT = 0xFF5EEAD4;
+	public static final int ACCENT_DIM = 0xFF2A9D8F;
+	public static final int TEXT = 0xFFE8EAED;
+	public static final int MUTED = 0xFF8B919A;
+	public static final int OK = 0xFF7DCE82;
+	public static final int WARN = 0xFFE8B86D;
+	public static final int DANGER = 0xFFF07167;
+	public static final int TRACK = 0xFF3A3F4B;
+
+	private GuiTheme() {
+	}
+
+	public static void fill(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+		g.fill(x, y, x + w, y + h, color);
+	}
+
+	public static void outline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+		fill(g, x, y, w, 1, color);
+		fill(g, x, y + h - 1, w, 1, color);
+		fill(g, x, y, 1, h, color);
+		fill(g, x + w - 1, y, 1, h, color);
+	}
+
+	public static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+		fill(g, x + 1, y, w - 2, h, PANEL);
+		fill(g, x, y + 1, w, h - 2, PANEL);
+		outline(g, x, y, w, h, PANEL_EDGE);
+		fill(g, x, y, 2, h, ACCENT_DIM);
+	}
+
+	public static void card(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hover) {
+		fill(g, x, y, w, h, hover ? INNER_HOVER : INNER);
+		outline(g, x, y, w, h, hover ? 0x335EEAD4 : 0x18262C38);
+	}
+
+	public static void text(GuiGraphicsExtractor g, Font font, String value, int x, int y, int color) {
+		g.text(font, Component.literal(value), x, y, color, false);
+	}
+
+	public static void text(GuiGraphicsExtractor g, Font font, Component value, int x, int y, int color) {
+		g.text(font, value, x, y, color, false);
+	}
+
+	public static void muted(GuiGraphicsExtractor g, Font font, String value, int x, int y) {
+		text(g, font, value, x, y, MUTED);
+	}
+
+	public static boolean hovered(double mx, double my, int x, int y, int w, int h) {
+		return mx >= x && my >= y && mx < x + w && my < y + h;
+	}
+
+	public static void toggle(GuiGraphicsExtractor g, int x, int y, boolean on, boolean hover) {
+		int w = 30;
+		int h = 16;
+		int bg = on ? ACCENT_DIM : TRACK;
+		if (hover) {
+			bg = on ? ACCENT : 0xFF4A5160;
+		}
+		fill(g, x + 1, y, w - 2, h, bg);
+		fill(g, x, y + 1, w, h - 2, bg);
+		int knob = on ? x + w - 14 : x + 2;
+		fill(g, knob, y + 2, 12, h - 4, 0xFFF4F6F8);
+	}
+
+	public static void slider(GuiGraphicsExtractor g, int x, int y, int w, float t, boolean hover) {
+		int trackY = y + 6;
+		fill(g, x, trackY, w, 3, TRACK);
+		int filled = Mth.clamp(Math.round(w * t), 0, w);
+		fill(g, x, trackY, filled, 3, ACCENT_DIM);
+		int knob = x + Mth.clamp(filled - 3, 0, w - 6);
+		fill(g, knob, y + 2, 6, 11, hover ? 0xFFFFFFFF : ACCENT);
+	}
+
+	public static float sliderValue(double mx, int x, int w, int min, int max) {
+		float t = (float) ((mx - x) / (double) w);
+		t = Mth.clamp(t, 0.0F, 1.0F);
+		return min + t * (max - min);
+	}
+
+	public static void chip(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, String label, boolean on, boolean hover, int accent) {
+		int bg = on ? 0xFF1E2A2C : (hover ? INNER_HOVER : INNER);
+		fill(g, x, y, w, h, bg);
+		outline(g, x, y, w, h, on ? accent : 0x18262C38);
+		if (on) {
+			fill(g, x, y, 2, h, accent);
+		}
+		int tx = x + 8;
+		int ty = y + (h - 8) / 2;
+		text(g, font, label, tx, ty, on ? TEXT : MUTED);
+	}
+
+	public static int statusColor(String status) {
+		return switch (status.toLowerCase()) {
+			case "on" -> OK;
+			case "paused" -> WARN;
+			default -> MUTED;
+		};
+	}
+}
