@@ -1,5 +1,13 @@
 name: build
-on: [pull_request, push]
+on:
+  push:
+    paths-ignore:
+      - 'dist/**'
+      - 'README.md'
+  pull_request:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -23,3 +31,17 @@ jobs:
         with:
           name: Artifacts
           path: build/libs/
+      - name: commit jar
+        if: github.event_name == 'push'
+        run: |
+          mkdir -p dist
+          cp build/libs/minepilot-1.0.0.jar dist/minepilot-1.0.0.jar
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add dist/minepilot-1.0.0.jar
+          if git diff --cached --quiet; then
+            echo "jar unchanged"
+          else
+            git commit -m "Add built minepilot-1.0.0.jar"
+            git push
+          fi

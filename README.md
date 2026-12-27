@@ -17,7 +17,7 @@ Client-side Fabric mod for **Minecraft 26.3**. A quiet mining assistant for sing
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.3.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.3 into `.minecraft/mods`.
-3. Build this project (`./gradlew build`) and copy `build/libs/minepilot-1.0.0.jar` into the same `mods` folder. Ignore `-sources.jar`.
+3. Copy `dist/minepilot-1.0.0.jar` (or build with `./gradlew build` and use `build/libs/minepilot-1.0.0.jar`) into the same `mods` folder. Ignore `-sources.jar`.
 4. Launch the **Fabric** profile.
 
 The mod is **client-only**. It is meant for your own single-player world. It does not add telemetry, disguise packets, or anti-cheat bypasses.

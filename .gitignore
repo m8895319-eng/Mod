@@ -26,6 +26,10 @@ bin/
 # fabric
 run/
 
+# keep the published jar
+!dist/
+!dist/*.jar
+
 # java
 hs_err_*.log
 replay_*.log
