@@ -11,7 +11,8 @@ public final class ProfileRules {
 		if (raw == null || raw.isBlank()) {
 			return "custom";
 		}
-		return switch (raw.trim().toLowerCase()) {
+		String v = raw.trim().toLowerCase().replace(' ', '_');
+		return switch (v) {
 			case "default" -> "default";
 			case "diamonds", "diamond", "diamond_hunter" -> "diamonds";
 			case "iron", "iron_mining", "mining" -> "iron";
