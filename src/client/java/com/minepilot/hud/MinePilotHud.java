@@ -5,13 +5,14 @@ import com.minepilot.core.AutomationController;
 import com.minepilot.core.SessionStats;
 import com.minepilot.gui.GuiTheme;
 import com.minepilot.oreminer.OreMiner;
+import com.minepilot.toolmanager.ToolManager;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Compact in-world overlay. Hidden with F1 and when the HUD toggle is off.
+ * Compact overlay. Hidden with F1 and when the HUD toggle is off.
  */
 public final class MinePilotHud {
 	private MinePilotHud() {
@@ -33,22 +34,92 @@ public final class MinePilotHud {
 		}
 
 		Font font = mc.font;
-		int x = 8;
-		int y = 8;
-		int w = 140;
-		int h = 40;
-		GuiTheme.fill(g, x, y, w, h, GuiTheme.PANEL);
-		GuiTheme.fill(g, x, y, 2, h, config.oreMinerEnabled ? GuiTheme.WARN : GuiTheme.ACCENT);
-
-		String mode = AutomationController.activeMode();
-		GuiTheme.text(g, font, mode, x + 8, y + 5, GuiTheme.TEXT);
-		String count = String.valueOf(SessionStats.blocksMined);
-		GuiTheme.text(g, font, count, x + w - 8 - font.width(count), y + 5, GuiTheme.MUTED);
-
-		String line = config.oreMinerEnabled ? OreMiner.targetLabel() : AutomationController.clickerStatus();
-		if (line.length() > 22) {
-			line = line.substring(0, 21) + "…";
+		int style = config.hudStyle;
+		int w = style == 2 ? 176 : style == 0 ? 128 : 158;
+		int lines = 2;
+		if (config.hudShowTarget) {
+			lines++;
 		}
-		GuiTheme.muted(g, font, line, x + 8, y + 22);
+		if (config.hudShowTool) {
+			lines++;
+		}
+		if (config.hudShowStats) {
+			lines++;
+		}
+		if (style != 0) {
+			lines++;
+		}
+		int h = 10 + lines * 11;
+		int x;
+		int y;
+		int pad = 8;
+		switch (config.hudCorner) {
+			case "top_right" -> {
+				x = mc.getWindow().getGuiScaledWidth() - w - pad;
+				y = pad;
+			}
+			case "bottom_left" -> {
+				x = pad;
+				y = mc.getWindow().getGuiScaledHeight() - h - pad;
+			}
+			case "bottom_right" -> {
+				x = mc.getWindow().getGuiScaledWidth() - w - pad;
+				y = mc.getWindow().getGuiScaledHeight() - h - pad;
+			}
+			default -> {
+				x = pad;
+				y = pad;
+			}
+		}
+
+		int panel = GuiTheme.withAlpha(0x10121C, config.hudOpacity);
+		int bar = config.oreMinerEnabled ? GuiTheme.ACCENT : GuiTheme.OK;
+		GuiTheme.fill(g, x, y, w, h, panel);
+		GuiTheme.fill(g, x, y, 2, h, bar);
+
+		int tx = x + 8;
+		int ty = y + 5;
+		String title = style == 0 ? "MP 2.0" : "MINEPILOT 2.0";
+		GuiTheme.text(g, font, title, tx, ty, GuiTheme.ACCENT);
+		ty += 11;
+		String status = AutomationController.paused ? "PAUSED" : (active ? "ACTIVE" : "IDLE");
+		int sc = AutomationController.paused ? GuiTheme.WARN : GuiTheme.OK;
+		GuiTheme.text(g, font, "STATUS  " + status, tx, ty, sc);
+		ty += 11;
+		if (style != 0) {
+			GuiTheme.muted(g, font, "MINER  " + AutomationController.minerStatus(), tx, ty);
+			ty += 11;
+		}
+		if (config.hudShowTarget) {
+			String target = OreMiner.typeLabel();
+			double dist = OreMiner.targetDistance(mc.player);
+			String line = dist > 0.05
+				? "TARGET  " + target + "  " + trimDist(dist)
+				: "TARGET  " + OreMiner.targetLabel();
+			GuiTheme.muted(g, font, clip(font, line, w - 16), tx, ty);
+			ty += 11;
+		}
+		if (config.hudShowTool) {
+			GuiTheme.muted(g, font, clip(font, "TOOL  " + ToolManager.heldLabel(mc.player), w - 16), tx, ty);
+			ty += 11;
+		}
+		if (config.hudShowStats) {
+			GuiTheme.muted(g, font, "MINED  " + SessionStats.blocksMined + "   " + SessionStats.runtimeLabel(), tx, ty);
+		}
+	}
+
+	private static String trimDist(double dist) {
+		return (Math.round(dist * 10.0) / 10.0) + "m";
+	}
+
+	private static String clip(Font font, String line, int max) {
+		if (font.width(line) <= max) {
+			return line;
+		}
+		String cut = line;
+		while (cut.length() > 3 && font.width(cut + "…") > max) {
+			cut = cut.substring(0, cut.length() - 1);
+		}
+		return cut + "…";
 	}
 }

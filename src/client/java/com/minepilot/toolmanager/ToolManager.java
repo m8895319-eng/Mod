@@ -2,6 +2,7 @@ package com.minepilot.toolmanager;
 
 import com.minepilot.config.MinePilotConfig;
 import com.minepilot.core.AutomationController;
+import com.minepilot.logic.ToolRules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,11 +17,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Swaps a dying or unsuitable tool for a better one in the inventory
- * using vanilla container clicks so the server stays in sync.
+ * Swaps a dying or unsuitable tool using vanilla container clicks.
  */
 public final class ToolManager {
 	private static final int PLAYER_INV_SLOTS = 36;
+	private static int lastSwapTick;
+	private static int lastSwapSlot = -1;
 
 	private ToolManager() {
 	}
@@ -36,7 +38,7 @@ public final class ToolManager {
 		}
 
 		ItemStack held = player.getMainHandItem();
-		boolean heldBroken = isBelowThreshold(held, config.durabilityThreshold);
+		boolean heldBroken = ToolRules.belowThreshold(remainingPercent(held), config.durabilityThreshold);
 		boolean wrongTool = config.matchToolToBlock
 			&& targetBlock != null
 			&& isTool(held)
@@ -57,9 +59,16 @@ public final class ToolManager {
 			}
 			return true;
 		}
-		if (best != player.getInventory().getSelectedSlot()) {
-			swapTo(mc, player, best);
+		int selected = player.getInventory().getSelectedSlot();
+		if (best == selected) {
+			return true;
 		}
+		if (best == lastSwapSlot && Math.abs(player.tickCount - lastSwapTick) < 10) {
+			return true;
+		}
+		swapTo(mc, player, best);
+		lastSwapSlot = best;
+		lastSwapTick = player.tickCount;
 		return true;
 	}
 
@@ -78,19 +87,25 @@ public final class ToolManager {
 		return name;
 	}
 
+	public static String spareLabel(LocalPlayer player) {
+		if (player == null) {
+			return "—";
+		}
+		int slot = findBestSlot(player, null, MinePilotConfig.INSTANCE);
+		int selected = player.getInventory().getSelectedSlot();
+		if (slot < 0 || slot == selected) {
+			return "None";
+		}
+		ItemStack stack = player.getInventory().getItem(slot);
+		return stack.getHoverName().getString() + "  " + remainingPercent(stack) + "%";
+	}
+
 	public static int remainingPercent(ItemStack stack) {
-		if (!stack.isDamageableItem()) {
+		if (stack.isEmpty() || !stack.isDamageableItem()) {
 			return 100;
 		}
 		int max = Math.max(1, stack.getMaxDamage());
 		return Math.max(0, (max - stack.getDamageValue()) * 100 / max);
-	}
-
-	private static boolean isBelowThreshold(ItemStack stack, int threshold) {
-		if (stack.isEmpty() || !stack.isDamageableItem()) {
-			return false;
-		}
-		return remainingPercent(stack) <= threshold;
 	}
 
 	private static int findBestSlot(LocalPlayer player, BlockState target, MinePilotConfig config) {
@@ -98,30 +113,34 @@ public final class ToolManager {
 		int bestSlot = -1;
 		double bestScore = Double.NEGATIVE_INFINITY;
 		ItemStack held = player.getMainHandItem();
-		ToolFamily family = familyOf(held);
+		String family = familyOf(held);
+		int preferred = ToolRules.preferredRank(config.preferredMaterial);
 
 		for (int slot = 0; slot < PLAYER_INV_SLOTS; slot++) {
 			ItemStack stack = inventory.getItem(slot);
-			if (!isTool(stack) || isBelowThreshold(stack, config.durabilityThreshold)) {
+			if (!isTool(stack) || ToolRules.belowThreshold(remainingPercent(stack), config.durabilityThreshold)) {
 				continue;
 			}
-			if (target == null && family != ToolFamily.NONE && familyOf(stack) != family) {
+			String path = itemPath(stack);
+			if (target == null && !"none".equals(family) && !family.equals(ToolRules.family(path))) {
 				continue;
 			}
-			double score = score(stack, target, config);
+			boolean enchanted = stack.isEnchanted();
+			double score = ToolRules.score(
+				target == null ? 1.0 : miningSpeed(stack, target),
+				remainingPercent(stack),
+				config.preferHighestDurability,
+				enchanted,
+				config.allowEnchantedTools,
+				ToolRules.materialRank(path),
+				preferred
+			);
 			if (score > bestScore) {
 				bestScore = score;
 				bestSlot = slot;
 			}
 		}
 		return bestSlot;
-	}
-
-	private static double score(ItemStack stack, BlockState target, MinePilotConfig config) {
-		double speed = target == null ? 1.0 : miningSpeed(stack, target);
-		double durability = remainingPercent(stack);
-		double prefer = config.preferHighestDurability ? durability : (100.0 - durability * 0.15);
-		return speed * 100.0 + prefer;
 	}
 
 	private static float miningSpeed(ItemStack stack, BlockState state) {
@@ -141,7 +160,6 @@ public final class ToolManager {
 			inventory.setSelectedSlot(slot);
 			return;
 		}
-		// InventoryMenu: 9-35 main inventory, 36-44 hotbar.
 		int containerSlot = slot;
 		mc.gameMode.handleContainerInput(
 			player.containerMenu.containerId,
@@ -168,41 +186,18 @@ public final class ToolManager {
 		if (stack.is(PICKAXES) || stack.is(AXES) || stack.is(SHOVELS) || stack.is(HOES) || stack.is(Items.SHEARS)) {
 			return true;
 		}
-		String path = itemPath(stack);
-		return path.contains("pickaxe")
-			|| path.contains("shovel")
-			|| path.contains("shears")
-			|| path.contains("hoe")
-			|| path.endsWith("_axe")
-			|| path.equals("axe");
+		return ToolRules.isToolPath(itemPath(stack));
 	}
 
-	private static ToolFamily familyOf(ItemStack stack) {
-		String path = itemPath(stack);
-		if (stack.is(PICKAXES) || path.contains("pickaxe")) {
-			return ToolFamily.PICKAXE;
-		}
-		if (stack.is(AXES) || path.endsWith("_axe") || path.equals("axe")) {
-			return ToolFamily.AXE;
-		}
-		if (stack.is(SHOVELS) || path.contains("shovel")) {
-			return ToolFamily.SHOVEL;
-		}
-		if (stack.is(HOES) || path.contains("hoe")) {
-			return ToolFamily.HOE;
-		}
-		if (stack.is(Items.SHEARS) || path.contains("shears")) {
-			return ToolFamily.SHEARS;
-		}
-		return ToolFamily.NONE;
+	private static String familyOf(ItemStack stack) {
+		return ToolRules.family(itemPath(stack));
 	}
 
 	private static String itemPath(ItemStack stack) {
+		if (stack.isEmpty()) {
+			return "";
+		}
 		Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
 		return id == null ? "" : id.getPath();
-	}
-
-	private enum ToolFamily {
-		NONE, PICKAXE, AXE, SHOVEL, HOE, SHEARS
 	}
 }

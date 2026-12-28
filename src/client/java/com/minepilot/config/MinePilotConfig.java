@@ -3,7 +3,10 @@ package com.minepilot.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.minepilot.MinePilot;
-import com.minepilot.oreminer.OreType;
+import com.minepilot.logic.ConfigRules;
+import com.minepilot.logic.MineMode;
+import com.minepilot.logic.OreKind;
+import com.minepilot.logic.SearchStrategy;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -11,13 +14,15 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 /**
  * Persistent client settings stored in config/minepilot.json.
  */
 public final class MinePilotConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("minepilot.json");
+	private static final Path DIR = FabricLoader.getInstance().getConfigDir();
+	private static final Path FILE = DIR.resolve("minepilot.json");
 
 	public static MinePilotConfig INSTANCE = new MinePilotConfig();
 
@@ -29,7 +34,13 @@ public final class MinePilotConfig {
 
 	public boolean oreMinerEnabled = false;
 	public int searchRadius = 24;
+	public int scanIntervalTicks = 12;
+	public int maxSearchTicks = 200;
 	public boolean stopWhenNoTargets = false;
+	public boolean pauseOnFullInventory = true;
+	public String searchStrategy = SearchStrategy.BALANCED.name();
+	public String mineMode = MineMode.VEIN.name();
+
 	public boolean oreCoal = true;
 	public boolean oreIron = true;
 	public boolean oreCopper = true;
@@ -42,15 +53,38 @@ public final class MinePilotConfig {
 	public boolean oreDebris = true;
 	public boolean oreOther = false;
 
+	public int prioCoal = 2;
+	public int prioIron = 3;
+	public int prioCopper = 2;
+	public int prioGold = 3;
+	public int prioRedstone = 2;
+	public int prioLapis = 2;
+	public int prioDiamond = 5;
+	public int prioEmerald = 4;
+	public int prioQuartz = 2;
+	public int prioDebris = 5;
+	public int prioOther = 1;
+
 	public boolean toolSwapEnabled = true;
-	public int durabilityThreshold = 5;
+	public int durabilityThreshold = 8;
 	public boolean preferHighestDurability = true;
 	public boolean matchToolToBlock = true;
+	public boolean allowEnchantedTools = true;
+	public boolean stopWhenNoTool = true;
+	public String preferredMaterial = "any";
 
 	public boolean hudEnabled = true;
 	public boolean animations = true;
+	public int hudStyle = 1;
+	public int hudOpacity = 90;
+	public String hudCorner = "top_left";
+	public boolean hudShowTool = true;
+	public boolean hudShowTarget = true;
+	public boolean hudShowStats = true;
 
-	public boolean isOreEnabled(OreType type) {
+	public String activeProfile = "custom";
+
+	public boolean isOreEnabled(OreKind type) {
 		return switch (type) {
 			case COAL -> oreCoal;
 			case IRON -> oreIron;
@@ -66,7 +100,7 @@ public final class MinePilotConfig {
 		};
 	}
 
-	public void setOreEnabled(OreType type, boolean value) {
+	public void setOreEnabled(OreKind type, boolean value) {
 		switch (type) {
 			case COAL -> oreCoal = value;
 			case IRON -> oreIron = value;
@@ -79,7 +113,96 @@ public final class MinePilotConfig {
 			case QUARTZ -> oreQuartz = value;
 			case DEBRIS -> oreDebris = value;
 			case OTHER -> oreOther = value;
+		}
+	}
+
+	public int getPriority(OreKind type) {
+		return switch (type) {
+			case COAL -> prioCoal;
+			case IRON -> prioIron;
+			case COPPER -> prioCopper;
+			case GOLD -> prioGold;
+			case REDSTONE -> prioRedstone;
+			case LAPIS -> prioLapis;
+			case DIAMOND -> prioDiamond;
+			case EMERALD -> prioEmerald;
+			case QUARTZ -> prioQuartz;
+			case DEBRIS -> prioDebris;
+			case OTHER -> prioOther;
 		};
+	}
+
+	public void setPriority(OreKind type, int value) {
+		int v = ConfigRules.clamp(value, 1, 5);
+		switch (type) {
+			case COAL -> prioCoal = v;
+			case IRON -> prioIron = v;
+			case COPPER -> prioCopper = v;
+			case GOLD -> prioGold = v;
+			case REDSTONE -> prioRedstone = v;
+			case LAPIS -> prioLapis = v;
+			case DIAMOND -> prioDiamond = v;
+			case EMERALD -> prioEmerald = v;
+			case QUARTZ -> prioQuartz = v;
+			case DEBRIS -> prioDebris = v;
+			case OTHER -> prioOther = v;
+		}
+	}
+
+	public SearchStrategy strategy() {
+		return SearchStrategy.parse(searchStrategy);
+	}
+
+	public MineMode mode() {
+		return MineMode.parse(mineMode);
+	}
+
+	public void applyProfile(String name) {
+		String key = name == null ? "default" : name.trim().toLowerCase();
+		MinePilotConfig fresh = new MinePilotConfig();
+		switch (key) {
+			case "default" -> {
+				INSTANCE = fresh;
+				INSTANCE.activeProfile = "default";
+			}
+			case "mining" -> {
+				INSTANCE = fresh;
+				INSTANCE.oreCoal = true;
+				INSTANCE.oreIron = true;
+				INSTANCE.oreCopper = true;
+				INSTANCE.oreGold = true;
+				INSTANCE.oreRedstone = true;
+				INSTANCE.oreLapis = true;
+				INSTANCE.oreDiamond = true;
+				INSTANCE.oreEmerald = true;
+				INSTANCE.oreDebris = true;
+				INSTANCE.searchStrategy = SearchStrategy.BALANCED.name();
+				INSTANCE.mineMode = MineMode.CONTINUOUS.name();
+				INSTANCE.searchRadius = 24;
+				INSTANCE.activeProfile = "mining";
+			}
+			case "diamonds" -> {
+				INSTANCE = fresh;
+				INSTANCE.oreCoal = false;
+				INSTANCE.oreIron = false;
+				INSTANCE.oreCopper = false;
+				INSTANCE.oreGold = false;
+				INSTANCE.oreRedstone = false;
+				INSTANCE.oreLapis = false;
+				INSTANCE.oreDiamond = true;
+				INSTANCE.oreEmerald = true;
+				INSTANCE.oreDebris = true;
+				INSTANCE.prioDiamond = 5;
+				INSTANCE.prioEmerald = 4;
+				INSTANCE.prioDebris = 5;
+				INSTANCE.searchStrategy = SearchStrategy.PRIORITY.name();
+				INSTANCE.mineMode = MineMode.VEIN.name();
+				INSTANCE.searchRadius = 32;
+				INSTANCE.activeProfile = "diamonds";
+			}
+			default -> INSTANCE.activeProfile = "custom";
+		}
+		save();
 	}
 
 	public static void load() {
@@ -102,22 +225,74 @@ public final class MinePilotConfig {
 		INSTANCE.sanitize();
 		try {
 			Files.createDirectories(FILE.getParent());
-			try (Writer writer = Files.newBufferedWriter(FILE)) {
+			Path tmp = FILE.resolveSibling("minepilot.json.tmp");
+			try (Writer writer = Files.newBufferedWriter(tmp)) {
 				GSON.toJson(INSTANCE, writer);
 			}
+			Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 		} catch (IOException e) {
-			MinePilot.LOGGER.warn("Could not save config", e);
+			try {
+				Files.createDirectories(FILE.getParent());
+				try (Writer writer = Files.newBufferedWriter(FILE)) {
+					GSON.toJson(INSTANCE, writer);
+				}
+			} catch (IOException e2) {
+				MinePilot.LOGGER.warn("Could not save config", e2);
+			}
+		}
+	}
+
+	public static String exportProfile(String name) {
+		save();
+		String safe = (name == null || name.isBlank()) ? "custom" : name.replaceAll("[^a-zA-Z0-9_-]", "_");
+		Path out = DIR.resolve("minepilot-profile-" + safe + ".json");
+		try {
+			Files.copy(FILE, out, StandardCopyOption.REPLACE_EXISTING);
+			return out.getFileName().toString();
+		} catch (IOException e) {
+			MinePilot.LOGGER.warn("Could not export profile", e);
+			return null;
+		}
+	}
+
+	public static boolean importProfile(String fileName) {
+		Path in = DIR.resolve(fileName);
+		if (!Files.isRegularFile(in)) {
+			in = DIR.resolve("minepilot-profile-" + fileName + ".json");
+		}
+		if (!Files.isRegularFile(in)) {
+			return false;
+		}
+		try (Reader reader = Files.newBufferedReader(in)) {
+			MinePilotConfig loaded = GSON.fromJson(reader, MinePilotConfig.class);
+			if (loaded == null) {
+				return false;
+			}
+			INSTANCE = loaded;
+			INSTANCE.sanitize();
+			save();
+			return true;
+		} catch (Exception e) {
+			MinePilot.LOGGER.warn("Could not import profile", e);
+			return false;
 		}
 	}
 
 	public void sanitize() {
-		autoClickerCps = clamp(autoClickerCps, 1, 20);
-		autoClickerDelayTicks = clamp(autoClickerDelayTicks, 0, 40);
-		searchRadius = clamp(searchRadius, 12, 32);
-		durabilityThreshold = clamp(durabilityThreshold, 1, 50);
-	}
-
-	private static int clamp(int value, int min, int max) {
-		return Math.max(min, Math.min(max, value));
+		autoClickerCps = ConfigRules.clamp(autoClickerCps, 1, 20);
+		autoClickerDelayTicks = ConfigRules.clamp(autoClickerDelayTicks, 0, 40);
+		searchRadius = ConfigRules.clamp(searchRadius, 8, 32);
+		scanIntervalTicks = ConfigRules.clamp(scanIntervalTicks, 4, 40);
+		maxSearchTicks = ConfigRules.clamp(maxSearchTicks, 40, 400);
+		durabilityThreshold = ConfigRules.clamp(durabilityThreshold, 1, 50);
+		hudOpacity = ConfigRules.clamp(hudOpacity, 40, 100);
+		hudStyle = ConfigRules.hudStyle(hudStyle);
+		preferredMaterial = ConfigRules.normalizeMaterial(preferredMaterial);
+		hudCorner = ConfigRules.normalizeHudCorner(hudCorner);
+		searchStrategy = strategy().name();
+		mineMode = mode().name();
+		for (OreKind kind : OreKind.values()) {
+			setPriority(kind, getPriority(kind));
+		}
 	}
 }

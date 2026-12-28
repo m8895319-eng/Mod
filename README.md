@@ -1,6 +1,6 @@
-# MinePilot
+# MinePilot 2.0 — Ultimate Edition
 
-Client-side Fabric mod for **Minecraft 26.3**. A quiet mining assistant for single-player worlds: auto clicker, tool swap before a tool breaks, and an ore miner that only walks existing ground toward ores you selected.
+Client-side Fabric mod for **Minecraft 26.3**. A mining assistant for your own single-player world: ore miner, smart tool swap, auto clicker, and a dark control-center UI.
 
 Русский текст — в конце файла.
 
@@ -17,103 +17,102 @@ Client-side Fabric mod for **Minecraft 26.3**. A quiet mining assistant for sing
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.3.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.3 into `.minecraft/mods`.
-3. Download [`minepilot-1.7.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.7.jar) into the same `mods` folder. Ignore `-sources.jar`.
+3. Download [`minepilot-2.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.0.jar) into the same `mods` folder. Ignore `-sources.jar`.
 4. Launch the **Fabric** profile.
 
-The mod is **client-only**. It is meant for your own single-player world. It does not add telemetry, disguise packets, or anti-cheat bypasses.
+The mod is **client-only**. No telemetry, no packet disguises, no anti-cheat bypass. 1.7 remains at [`minepilot-1.7.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.7.jar) if you need to roll back.
 
 ## Build
-
-Minecraft 26.3 is unobfuscated. The Gradle file uses `net.fabricmc.fabric-loom` (no Yarn, no `modImplementation`).
 
 ```bash
 # JDK 25 required
 ./gradlew build
 ```
 
-Output: `build/libs/minepilot-1.7.jar`
+Output: `build/libs/minepilot-2.0.jar`  
+Tests: `com.minepilot.logic` (ore matching, scores, filler/hazard, tools).
 
 ## Default keys
 
-Rebind them in **Options → Controls → MinePilot**.
+Rebind in **Options → Controls → MinePilot**.
 
 | Key | Action |
 | --- | --- |
 | `M` | Open MinePilot |
-| `R` | Toggle auto clicker |
 | `G` | Toggle ore miner |
-| `P` | Pause / resume all automation |
+| `R` | Toggle auto clicker |
+| `P` | Pause / resume |
 | `H` | Toggle HUD |
 
 ## Features
 
-The two automation modes are **exclusive**: turning one on turns the other off.
+### Ore Miner (`G`)
+
+Walks existing ground, jumps 1-block steps, mines **only the selected ore** (and ordinary stone/dirt in the way), then picks up **that** ore’s drops.
+
+- Search strategies: Nearest, Priority, Vein, Balanced.
+- Mine modes: Single block, Vein, Continuous.
+- Per-ore enable + priority 1–5.
+- Radius 8–32, configurable scan interval.
+- Skips lava, cliffs, chests, other minerals.
+- Pauses when the inventory is full.
+- Other-mod ores via block id (`*_ore`) and the common `c:ores` tag.
+
+It never teleports. Movement is vanilla forward/jump keys.
 
 ### Auto Clicker (`R`)
 
-A normal clicker. You look, it clicks. It does **not** walk, aim, or search for ores.
+You look, it clicks. Hold or repeating CPS, left or right. Independent from the miner; while the miner is walking or digging it keeps the attack key.
 
-- **Hold** — keeps the vanilla attack/use key down (good for mining the block in front of you).
-- **Click** — pulses at the chosen CPS.
-- Left = mine/attack, right = use/place.
+### Tool Manager
 
-### Ore Dig (`G`)
+Swaps a dying or wrong tool using vanilla hotbar select / inventory SWAP. Optional: durability floor, match-to-block, enchanted tools, preferred material.
 
-Walks in close, **jumps 1-block steps**, mines the vein, then **picks up the ore drops**.
+### UI & HUD
 
-1. Open MinePilot → Ore Dig.
-2. Enable the ores you want.
-3. Press `G` (or the toggle). Clicker turns off automatically.
+`M` opens a graphite/violet control center: Dashboard (START/STOP), Ore Miner, Tools, Clicker, Settings (profiles, HUD corner/opacity/style). Compact HUD in a chosen corner; hide with `H` or F1.
 
-It scans a radius, paths toward the nearest selected ore, breaks the blocks in the way, mines the vein, then looks for the next deposit. It skips lava, bedrock, and cliffs. Pause with `P`.
-
-### Smart Tool Switcher
-
-Watches durability of pickaxes, axes, shovels, hoes, and shears. When remaining durability drops to the configured floor (default 5%), it swaps in a matching tool from the inventory, preferring the healthiest spare. If the current block needs a different tool, it switches to the fastest suitable one. If nothing is left, mining stops and you get a short overlay message.
-
-### UI
-
-Press `M` for a dark graphite panel: Dashboard, Auto Clicker, Ore Miner, Tool Manager, Settings. A compact HUD in the corner shows clicker/miner state, session block count, and the current target. Hide it with `H` or F1.
-
-Settings live in `config/minepilot.json` and are written whenever you change a control.
+Settings live in `config/minepilot.json` (atomic replace). Export writes `config/minepilot-profile-<name>.json`.
 
 ## Architecture
 
 | Package | Role |
 | --- | --- |
 | `com.minepilot` | Mod id / logger |
+| `logic` | Pure scoring & matching (unit-tested) |
 | `client` | Fabric client entry |
-| `config` | JSON load/save |
+| `config` | JSON load/save / profiles |
 | `input` | Key mappings |
-| `core` | Tick orchestration, safety, session stats |
-| `autoclicker` | Attack/use key automation |
-| `toolmanager` | Durability + inventory swap |
-| `oreminer` | Scan, pick, walk, mine |
-| `gui` | MinePilot screen |
-| `hud` | In-game overlay |
+| `oreminer` | Search, walk, mine, loot |
+| `toolmanager` | Tool swap |
+| `autoclicker` | Clicker |
+| `gui` / `hud` | Control center and overlay |
 
-## Notes
+## What was tested
 
-- Automation **stops** on death, on leaving the world, when health is critical, or when lava/fire is next to you.
-- The miner never breaks blocks that are not the selected ore (no path-tunnelling).
-- Opening the MinePilot screen pauses the integrated server (vanilla pause screen behaviour) so you can change settings safely.
+- `./gradlew build` on GitHub Actions (JDK 25), including JUnit for `logic`.
+- Static review of tick/release paths (death, GUI, leave world, dimension string change, full inventory).
+- **Minecraft itself was not launched in this environment** (no game runtime / no local JDK 25). In-world feel still needs a play session on 26.3.
+
+## License
+
+MIT. See `LICENSE`.
 
 ---
 
-# MinePilot (RU)
+# MinePilot 2.0 — Ultimate Edition (RU)
 
-Клиентский Fabric-мод для **Minecraft 26.3**. Помощник для одиночного мира: автокликер, замена инструмента до поломки и добыча выбранных руд.
+Клиентский мод Fabric для **Minecraft 26.3**. Помощник добычи для одиночной игры.
 
 ## Установка
 
-1. Fabric Loader 0.20.1+ для Minecraft 26.3.
-2. Fabric API `0.170.0+26.3` в папку `mods`.
-3. Скачать [`minepilot-1.7.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.7.jar) в ту же папку.
+1. Fabric Loader для 26.3.
+2. Fabric API для 26.3 в `.minecraft/mods`.
+3. Скачать [`minepilot-2.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.0.jar) в ту же папку.
+4. Запуск профиля Fabric.
 
-## Клавиши по умолчанию
+Откат на 1.7: [`minepilot-1.7.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.7.jar).
 
-`M` меню · `R` автокликер · `G` добыча руд · `P` пауза · `H` HUD.
+Клавиши: `M` меню, `G` добыча, `R` кликер, `P` пауза, `H` HUD.
 
-Переназначение: Настройки → Управление → MinePilot.
-
-Конфиг: `config/minepilot.json`.
+Добыча идёт ванильными клавишами, без телепорта. В меню Ore Miner задайте руды и приоритеты, стратегию поиска и режим жилы. Кликер работает отдельно; пока шахтёр копает, атака у него.

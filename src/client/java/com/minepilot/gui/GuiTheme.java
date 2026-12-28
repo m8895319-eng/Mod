@@ -6,23 +6,23 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
 /**
- * Immediate-mode drawing helpers for the dark graphite MinePilot UI.
+ * Premium dark / violet control-center chrome.
  */
 public final class GuiTheme {
-	public static final int OVERLAY = 0xB008090C;
-	public static final int PANEL = 0xF2161A22;
-	public static final int PANEL_EDGE = 0x33262C38;
-	public static final int SIDEBAR = 0xE5101319;
-	public static final int INNER = 0xFF1E232C;
-	public static final int INNER_HOVER = 0xFF262C38;
-	public static final int ACCENT = 0xFF5EEAD4;
-	public static final int ACCENT_DIM = 0xFF2A9D8F;
-	public static final int TEXT = 0xFFE8EAED;
-	public static final int MUTED = 0xFF8B919A;
-	public static final int OK = 0xFF7DCE82;
-	public static final int WARN = 0xFFE8B86D;
-	public static final int DANGER = 0xFFF07167;
-	public static final int TRACK = 0xFF3A3F4B;
+	public static final int OVERLAY = 0xC0060710;
+	public static final int PANEL = 0xF210121C;
+	public static final int PANEL_EDGE = 0x338B7CFF;
+	public static final int SIDEBAR = 0xF20B0D16;
+	public static final int INNER = 0xFF181B26;
+	public static final int INNER_HOVER = 0xFF222636;
+	public static final int ACCENT = 0xFF8B7CFF;
+	public static final int ACCENT_DIM = 0xFF5C52C8;
+	public static final int TEXT = 0xFFECEEF6;
+	public static final int MUTED = 0xFF8E93A6;
+	public static final int OK = 0xFF6BCB8B;
+	public static final int WARN = 0xFFE0B35A;
+	public static final int DANGER = 0xFFE06A6A;
+	public static final int TRACK = 0xFF2C3142;
 
 	private GuiTheme() {
 	}
@@ -38,16 +38,21 @@ public final class GuiTheme {
 		fill(g, x + w - 1, y, 1, h, color);
 	}
 
+	public static void roundish(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+		fill(g, x + 2, y, w - 4, h, color);
+		fill(g, x, y + 2, w, h - 4, color);
+		fill(g, x + 1, y + 1, w - 2, h - 2, color);
+	}
+
 	public static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-		fill(g, x + 1, y, w - 2, h, PANEL);
-		fill(g, x, y + 1, w, h - 2, PANEL);
-		outline(g, x, y, w, h, PANEL_EDGE);
-		fill(g, x, y, 2, h, ACCENT_DIM);
+		roundish(g, x, y, w, h, PANEL);
+		outline(g, x + 1, y + 1, w - 2, h - 2, 0x228B7CFF);
+		fill(g, x, y + 2, 3, h - 4, ACCENT_DIM);
 	}
 
 	public static void card(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hover) {
-		fill(g, x, y, w, h, hover ? INNER_HOVER : INNER);
-		outline(g, x, y, w, h, hover ? 0x335EEAD4 : 0x18262C38);
+		roundish(g, x, y, w, h, hover ? INNER_HOVER : INNER);
+		outline(g, x, y, w, h, hover ? 0x558B7CFF : 0x22262C38);
 	}
 
 	public static void text(GuiGraphicsExtractor g, Font font, String value, int x, int y, int color) {
@@ -73,10 +78,9 @@ public final class GuiTheme {
 		if (hover) {
 			bg = on ? ACCENT : 0xFF4A5160;
 		}
-		fill(g, x + 1, y, w - 2, h, bg);
-		fill(g, x, y + 1, w, h - 2, bg);
+		roundish(g, x, y, w, h, bg);
 		int knob = on ? x + w - 14 : x + 2;
-		fill(g, knob, y + 2, 12, h - 4, 0xFFF4F6F8);
+		roundish(g, knob, y + 2, 12, h - 4, 0xFFF4F6F8);
 	}
 
 	public static void slider(GuiGraphicsExtractor g, int x, int y, int w, float t, boolean hover) {
@@ -95,15 +99,22 @@ public final class GuiTheme {
 	}
 
 	public static void chip(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, String label, boolean on, boolean hover, int accent) {
-		int bg = on ? 0xFF1E2A2C : (hover ? INNER_HOVER : INNER);
-		fill(g, x, y, w, h, bg);
+		int bg = on ? 0xFF1C1A2C : (hover ? INNER_HOVER : INNER);
+		roundish(g, x, y, w, h, bg);
 		outline(g, x, y, w, h, on ? accent : 0x18262C38);
 		if (on) {
-			fill(g, x, y, 2, h, accent);
+			fill(g, x, y + 2, 2, h - 4, accent);
 		}
 		int tx = x + 8;
-		int ty = y + (h - 8) / 2;
+		int ty = y + Math.max(1, (h - 8) / 2);
 		text(g, font, label, tx, ty, on ? TEXT : MUTED);
+	}
+
+	public static void primaryButton(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, String label, boolean danger, boolean hover) {
+		int bg = danger ? (hover ? 0xFFC45A5A : DANGER) : (hover ? ACCENT : ACCENT_DIM);
+		roundish(g, x, y, w, h, bg);
+		int tw = font.width(label);
+		text(g, font, label, x + (w - tw) / 2, y + Math.max(2, (h - 8) / 2), 0xFFF7F7FF);
 	}
 
 	public static int statusColor(String status) {
@@ -111,9 +122,17 @@ public final class GuiTheme {
 		if (value.equals("off") || value.equals("idle")) {
 			return MUTED;
 		}
-		if (value.contains("pause")) {
+		if (value.contains("pause") || value.contains("search")) {
 			return WARN;
 		}
+		if (value.contains("loot") || value.contains("mine") || value.contains("walk") || value.contains("hold")) {
+			return OK;
+		}
 		return OK;
+	}
+
+	public static int withAlpha(int rgb, int alphaPercent) {
+		int a = Mth.clamp(alphaPercent, 0, 100) * 255 / 100;
+		return (a << 24) | (rgb & 0x00FFFFFF);
 	}
 }

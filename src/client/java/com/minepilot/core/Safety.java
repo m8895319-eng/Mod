@@ -1,5 +1,9 @@
 package com.minepilot.core;
 
+import com.minepilot.logic.FillerBlocks;
+import com.minepilot.logic.OreKind;
+import com.minepilot.logic.SafetyRules;
+import com.minepilot.oreminer.OreLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.BlockGetter;
@@ -18,6 +22,9 @@ public final class Safety {
 		if (fluid.is(FluidTags.LAVA)) {
 			return true;
 		}
+		if (SafetyRules.isHazardPath(OreLookup.path(state))) {
+			return true;
+		}
 		return state.is(Blocks.LAVA)
 			|| state.is(Blocks.FIRE)
 			|| state.is(Blocks.SOUL_FIRE)
@@ -26,26 +33,13 @@ public final class Safety {
 			|| state.is(Blocks.CACTUS);
 	}
 
-	public static boolean areaUnsafe(BlockGetter level, BlockPos origin, int radius) {
-		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-		for (int dx = -radius; dx <= radius; dx++) {
-			for (int dy = -1; dy <= radius; dy++) {
-				for (int dz = -radius; dz <= radius; dz++) {
-					cursor.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
-					if (isHazard(level.getBlockState(cursor), level.getFluidState(cursor))) {
-						return true;
-					}
-				}
-			}
-		}
-		return false;
-	}
-
 	public static boolean isDropAhead(BlockGetter level, BlockPos feet, BlockPos ahead) {
 		BlockPos below = ahead.below();
-		return level.getBlockState(ahead).isAir()
-			&& level.getBlockState(below).isAir()
-			&& level.getBlockState(below.below()).isAir();
+		return SafetyRules.isDrop(
+			level.getBlockState(ahead).isAir(),
+			level.getBlockState(below).isAir(),
+			level.getBlockState(below.below()).isAir()
+		);
 	}
 
 	public static boolean isSolid(BlockGetter level, BlockPos pos) {
@@ -70,5 +64,17 @@ public final class Safety {
 			return false;
 		}
 		return state.getDestroySpeed(level, pos) >= 0.0F;
+	}
+
+	public static boolean allowedToMine(BlockGetter level, BlockPos pos, OreKind wanted) {
+		BlockState state = level.getBlockState(pos);
+		if (!isBreakable(level, pos)) {
+			return false;
+		}
+		OreKind ore = OreLookup.of(state);
+		if (ore != null) {
+			return ore == wanted;
+		}
+		return FillerBlocks.isFiller(OreLookup.path(state));
 	}
 }

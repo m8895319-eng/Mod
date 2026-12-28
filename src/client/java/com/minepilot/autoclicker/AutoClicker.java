@@ -22,6 +22,10 @@ public final class AutoClicker {
 			release(mc);
 			return;
 		}
+		if (mc.player.isDeadOrDying()) {
+			release(mc);
+			return;
+		}
 
 		KeyMapping mapping = config.autoClickerLeft ? mc.options.keyAttack : mc.options.keyUse;
 		if (config.autoClickerHold) {

@@ -1,0 +1,34 @@
+# Changelog
+
+## 2.0 — Ultimate Edition
+
+- Control-center UI (dark violet), START/STOP, ore priorities, search strategy, mine mode.
+- Ore search scores candidates (nearest / priority / vein / balanced) with a per-scan budget.
+- Same-type veins, loot only that ore’s drops, skip chests and other minerals.
+- Pause when the inventory is full; cooldown for unreachable targets; reset on dimension change.
+- Tool manager: enchantment filter, preferred material, spare-tool readout, less redundant swaps.
+- Clicker can stay enabled next to the miner; the miner still owns attack/movement while busy.
+- HUD 2.0: corner, opacity, style, optional tool/target/stats lines.
+- Profiles (Default, Mining, Diamonds), export to `config/minepilot-profile-*.json`, atomic config save.
+- JUnit tests for ore matching, scoring, filler/hazard rules, and tool scoring.
+- 1.7 jar remains in `dist/` and in git history.
+
+## 1.7
+
+Mine and loot only the chosen ore; do not break neighboring valuables.
+
+## 1.6
+
+Smoother camera; pick up ore drops.
+
+## 1.5
+
+Jump 1-block steps.
+
+## 1.4
+
+Wider search radius.
+
+## 1.3–1.0
+
+Calm search, walk-while-mine experiments, exclusive clicker/miner, first Fabric 26.3 port.

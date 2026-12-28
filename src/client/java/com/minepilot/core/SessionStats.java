@@ -1,6 +1,12 @@
 package com.minepilot.core;
 
+import com.minepilot.logic.OreKind;
 import net.minecraft.core.BlockPos;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.EnumMap;
+import java.util.Map;
 
 /**
  * In-memory session counters. Reset when leaving a world.
@@ -9,6 +15,9 @@ public final class SessionStats {
 	public static int blocksMined;
 	public static BlockPos lastMined;
 	public static String lastNotice = "";
+	public static long startedAt;
+	public static final Map<OreKind, Integer> byKind = new EnumMap<>(OreKind.class);
+	private static final Deque<String> recent = new ArrayDeque<>();
 
 	private SessionStats() {
 	}
@@ -17,10 +26,50 @@ public final class SessionStats {
 		blocksMined = 0;
 		lastMined = null;
 		lastNotice = "";
+		startedAt = System.currentTimeMillis();
+		byKind.clear();
+		recent.clear();
+	}
+
+	public static void ensureClock() {
+		if (startedAt == 0L) {
+			startedAt = System.currentTimeMillis();
+		}
+	}
+
+	public static void mined(BlockPos pos, OreKind kind) {
+		blocksMined++;
+		lastMined = pos.immutable();
+		if (kind != null) {
+			byKind.merge(kind, 1, Integer::sum);
+			pushRecent(kind.name() + "  " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
+		}
 	}
 
 	public static void mined(BlockPos pos) {
-		blocksMined++;
-		lastMined = pos.immutable();
+		mined(pos, null);
+	}
+
+	public static String runtimeLabel() {
+		ensureClock();
+		long sec = Math.max(0L, (System.currentTimeMillis() - startedAt) / 1000L);
+		long m = sec / 60L;
+		long s = sec % 60L;
+		return m + "m " + s + "s";
+	}
+
+	public static int count(OreKind kind) {
+		return byKind.getOrDefault(kind, 0);
+	}
+
+	public static String[] recentTargets() {
+		return recent.toArray(String[]::new);
+	}
+
+	private static void pushRecent(String line) {
+		recent.addFirst(line);
+		while (recent.size() > 6) {
+			recent.removeLast();
+		}
 	}
 }

@@ -14,12 +14,14 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 /**
- * Owns the client tick. Auto Clicker and Ore Miner are exclusive modes.
+ * Owns the client tick. Clicker and miner can both be enabled; the miner
+ * owns movement and attack while it is busy.
  */
 public final class AutomationController {
 	public static boolean paused;
 
 	private static boolean wasInWorld;
+	private static String lastDimension;
 
 	private AutomationController() {
 	}
@@ -36,12 +38,22 @@ public final class AutomationController {
 			SessionStats.reset();
 			OreMiner.reset();
 			paused = false;
+			lastDimension = dimensionId(mc);
 		}
 		wasInWorld = inWorld;
 
 		if (!inWorld) {
 			return;
 		}
+
+		String dim = dimensionId(mc);
+		if (lastDimension != null && !lastDimension.equals(dim)) {
+			OreMiner.release(mc);
+			OreMiner.reset();
+			AutoClicker.release(mc);
+			notify(mc, "minepilot.notify.dimension");
+		}
+		lastDimension = dim;
 
 		if (player.isDeadOrDying()) {
 			OreMiner.release(mc);
@@ -51,32 +63,38 @@ public final class AutomationController {
 
 		boolean busyScreen = mc.gui.screen() != null;
 		boolean run = !paused && !busyScreen;
+		SessionStats.ensureClock();
 
-		if (run && MinePilotConfig.INSTANCE.autoClickerEnabled && !MinePilotConfig.INSTANCE.oreMinerEnabled) {
-			ToolManager.ensureReady(mc, lookingBlock(mc));
+		if (!run) {
+			OreMiner.tick(mc, false);
+			AutoClicker.tick(mc, false);
+			return;
 		}
 
-		if (run && MinePilotConfig.INSTANCE.oreMinerEnabled) {
+		boolean minerOn = MinePilotConfig.INSTANCE.oreMinerEnabled;
+		boolean clickerOn = MinePilotConfig.INSTANCE.autoClickerEnabled;
+
+		if (minerOn) {
 			OreMiner.tick(mc, true);
-			AutoClicker.release(mc);
-		} else if (run && MinePilotConfig.INSTANCE.autoClickerEnabled) {
-			OreMiner.tick(mc, false);
-			AutoClicker.tick(mc, true);
 		} else {
 			OreMiner.tick(mc, false);
+		}
+
+		boolean minerBusy = minerOn && OreMiner.isBusy();
+		if (clickerOn && !minerBusy) {
+			ToolManager.ensureReady(mc, lookingBlock(mc));
+			AutoClicker.tick(mc, true);
+		} else {
 			AutoClicker.tick(mc, false);
 		}
 	}
 
 	public static void setClickerEnabled(Minecraft mc, boolean on) {
 		MinePilotConfig.INSTANCE.autoClickerEnabled = on;
-		if (on) {
-			MinePilotConfig.INSTANCE.oreMinerEnabled = false;
-			OreMiner.release(mc);
-			OreMiner.reset();
-			paused = false;
-		} else {
+		if (!on) {
 			AutoClicker.release(mc);
+		} else {
+			paused = false;
 		}
 		MinePilotConfig.save();
 	}
@@ -84,8 +102,6 @@ public final class AutomationController {
 	public static void setMinerEnabled(Minecraft mc, boolean on) {
 		MinePilotConfig.INSTANCE.oreMinerEnabled = on;
 		if (on) {
-			MinePilotConfig.INSTANCE.autoClickerEnabled = false;
-			AutoClicker.release(mc);
 			OreMiner.reset();
 			paused = false;
 		} else {
@@ -94,11 +110,37 @@ public final class AutomationController {
 		MinePilotConfig.save();
 	}
 
+	public static void startAll(Minecraft mc) {
+		paused = false;
+		if (!MinePilotConfig.INSTANCE.oreMinerEnabled && !MinePilotConfig.INSTANCE.autoClickerEnabled) {
+			MinePilotConfig.INSTANCE.oreMinerEnabled = true;
+			OreMiner.reset();
+			MinePilotConfig.save();
+		}
+		notify(mc, "minepilot.notify.resumed");
+	}
+
+	public static void stopAll(Minecraft mc) {
+		halt(mc, "minepilot.notify.stopped");
+	}
+
+	public static boolean anyEnabled() {
+		return MinePilotConfig.INSTANCE.oreMinerEnabled || MinePilotConfig.INSTANCE.autoClickerEnabled;
+	}
+
+	public static void pauseFor(Minecraft mc, String key) {
+		paused = true;
+		OreMiner.release(mc);
+		AutoClicker.release(mc);
+		notify(mc, key);
+	}
+
 	public static void onLeaveWorld(Minecraft mc) {
 		paused = false;
 		OreMiner.release(mc);
 		AutoClicker.release(mc);
 		OreMiner.reset();
+		lastDimension = null;
 		SessionStats.lastNotice = Component.translatable("minepilot.notify.world").getString();
 		SessionStats.reset();
 	}
@@ -166,6 +208,13 @@ public final class AutomationController {
 		return mc.level.getBlockState(hit.getBlockPos());
 	}
 
+	private static String dimensionId(Minecraft mc) {
+		if (mc.level == null) {
+			return "";
+		}
+		return String.valueOf(mc.level.dimension());
+	}
+
 	public static String clickerStatus() {
 		if (!MinePilotConfig.INSTANCE.autoClickerEnabled) {
 			return "Off";
@@ -185,7 +234,7 @@ public final class AutomationController {
 			return "Paused";
 		}
 		if (MinePilotConfig.INSTANCE.oreMinerEnabled) {
-			return "Ore Dig";
+			return "Ore Miner";
 		}
 		if (MinePilotConfig.INSTANCE.autoClickerEnabled) {
 			return "Clicker";
