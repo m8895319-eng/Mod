@@ -40,7 +40,6 @@ import java.util.Set;
  */
 public final class OreMiner {
 	private static final double REACH = 4.5;
-	private static final double ORE_MINE_RANGE = 2.8;
 	private static final double PICKUP_RANGE = 1.25;
 	private static final int STUCK_TICKS = 90;
 	private static final int MAX_VISITED = 4096;
@@ -204,14 +203,26 @@ public final class OreMiner {
 		boolean sideFirst = config.selfCheck && plan == SelfCheckRules.Plan.SIDESTEP;
 		boolean forceJump = config.selfCheck && plan == SelfCheckRules.Plan.JUMP;
 		BlockPos walkAim = target;
-		if (PathFollower.active()) {
+		boolean close = distanceTo(player, target) <= REACH;
+		if (!close && PathFollower.matchesGoal(target.asLong())) {
 			PathFollower.advanceIfNear(player.getX(), player.getY(), player.getZ());
-			BlockPos wp = PathFollower.currentBlock();
-			if (wp != null) {
-				walkAim = wp;
+			BlockPos feet = player.blockPosition();
+			int skips = 0;
+			while (PathFollower.active() && skips < 8) {
+				BlockPos wp = PathFollower.currentBlock();
+				if (wp == null) {
+					break;
+				}
+				boolean sameCol = wp.getX() == feet.getX() && wp.getZ() == feet.getZ();
+				if (sameCol || canWalkInto(level, feet, wp)) {
+					walkAim = wp;
+					break;
+				}
+				PathFollower.skip();
+				skips++;
 			}
 		}
-		if (walkToward(mc, player, level, walkAim, true, sideFirst, forceJump)) {
+		if (!close && walkToward(mc, player, level, walkAim, true, sideFirst, forceJump)) {
 			stopAttack(mc);
 			if (noMoveTicks < 8) {
 				stuckTicks = 0;
@@ -220,8 +231,7 @@ public final class OreMiner {
 			return;
 		}
 
-		boolean tunnel = config.selfCheck && (plan == SelfCheckRules.Plan.TUNNEL || plan == SelfCheckRules.Plan.KEEP);
-		digPos = chooseDigBlock(player, level, target, targetType, tunnel);
+		digPos = chooseDigBlock(player, level, target, targetType, true);
 		if (digPos != null && distanceTo(player, digPos) <= REACH) {
 			mine(mc, player, level, digPos);
 			return;
@@ -343,6 +353,10 @@ public final class OreMiner {
 		return collecting;
 	}
 
+	public static boolean mining() {
+		return owningAttack;
+	}
+
 	public static void navigateTo(Minecraft mc, BlockPos aim, boolean sprint) {
 		LocalPlayer player = mc.player;
 		if (player == null || mc.level == null || aim == null) {
@@ -403,7 +417,7 @@ public final class OreMiner {
 		}
 
 		BlockPos walkTo = BlockPos.containing(aim.x, player.getY(), aim.z);
-		smoothLook(player, aim);
+		face(player, aim, false);
 		if (!walkToward(mc, player, level, walkTo, false, MinePilotConfig.INSTANCE.selfCheck, false)) {
 			releaseMovement(mc);
 		}
@@ -454,22 +468,23 @@ public final class OreMiner {
 			}
 		}
 		Vec3 dest = Vec3.atCenterOf(pos);
-		smoothLook(player, dest);
+		face(player, dest, true);
 		if (!aimedAt(player, level, pos)) {
 			stopAttack(mc);
 			releaseMovement(mc);
-			if (MinePilotConfig.INSTANCE.selfCheck) {
-				adopt(SelfCheckRules.Symptom.AIM_MISS);
-				if (plan == SelfCheckRules.Plan.REAIM) {
-					lookBoostTicks = 24;
-					smoothLook(player, dest);
-				} else if (plan == SelfCheckRules.Plan.ABANDON) {
+			lookBoostTicks = Math.max(lookBoostTicks, 12);
+			face(player, dest, true);
+			if (!aimedAt(player, level, pos)) {
+				if (MinePilotConfig.INSTANCE.selfCheck) {
+					adopt(SelfCheckRules.Symptom.AIM_MISS);
+					if (plan == SelfCheckRules.Plan.ABANDON) {
+						abandonTarget();
+					}
+				} else if (++stuckTicks > STUCK_TICKS) {
 					abandonTarget();
 				}
-			} else if (++stuckTicks > STUCK_TICKS) {
-				abandonTarget();
+				return;
 			}
-			return;
 		}
 		mc.options.keyAttack.setDown(true);
 		owningAttack = true;
@@ -615,7 +630,7 @@ public final class OreMiner {
 
 	private static boolean canMineOre(LocalPlayer player, ClientLevel level, BlockPos pos) {
 		return Safety.isBreakable(level, pos)
-			&& distanceTo(player, pos) <= ORE_MINE_RANGE
+			&& distanceTo(player, pos) <= REACH
 			&& lineOfSight(player, level, pos);
 	}
 
@@ -780,7 +795,7 @@ public final class OreMiner {
 		Vec3 dest = new Vec3(step.getX() + 0.5, eyes.y, step.getZ() + 0.5);
 		double oreY = aim.getY() + 0.5;
 		double mixedY = eyes.y + (oreY - eyes.y) * 0.2;
-		smoothLook(player, new Vec3(dest.x, mixedY, dest.z));
+		face(player, new Vec3(dest.x, mixedY, dest.z), false);
 	}
 
 	private static boolean aimedAt(LocalPlayer player, ClientLevel level, BlockPos pos) {
@@ -796,7 +811,7 @@ public final class OreMiner {
 			&& block.getBlockPos().equals(pos);
 	}
 
-	private static void smoothLook(LocalPlayer player, Vec3 dest) {
+	private static void face(LocalPlayer player, Vec3 dest, boolean snap) {
 		Vec3 eyes = player.getEyePosition();
 		double dx = dest.x - eyes.x;
 		double dy = dest.y - eyes.y;
@@ -804,6 +819,11 @@ public final class OreMiner {
 		double horiz = Math.sqrt(dx * dx + dz * dz);
 		float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
 		float pitch = (float) (-(Mth.atan2(dy, horiz) * (180.0 / Math.PI)));
+		if (snap) {
+			player.setYRot(yaw);
+			player.setXRot(Mth.clamp(pitch, -90.0F, 90.0F));
+			return;
+		}
 		float dyaw = Mth.wrapDegrees(yaw - player.getYRot());
 		float dpitch = Mth.wrapDegrees(pitch - player.getXRot());
 		float cap = SelfCheckRules.lookCap(lookBoostTicks > 0);

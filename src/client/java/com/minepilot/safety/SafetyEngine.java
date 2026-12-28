@@ -25,11 +25,8 @@ public final class SafetyEngine {
 		if (player.getHealth() <= 3.0F) {
 			return "health";
 		}
-		if (player.getFoodData().getFoodLevel() <= 4) {
-			return "hunger";
-		}
 		BlockPos feet = player.blockPosition();
-		if (Safety.cellUnsafe(mc.level, feet) || Safety.hasAdjacentLava(mc.level, feet)) {
+		if (Safety.cellUnsafe(mc.level, feet)) {
 			return "lava";
 		}
 		last = "";

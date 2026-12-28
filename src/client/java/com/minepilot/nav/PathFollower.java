@@ -61,6 +61,12 @@ public final class PathFollower {
 		}
 	}
 
+	public static void skip() {
+		if (index < points.length) {
+			index++;
+		}
+	}
+
 	public static boolean finished() {
 		return points.length > 0 && index >= points.length;
 	}

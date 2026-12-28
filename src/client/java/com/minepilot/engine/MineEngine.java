@@ -39,6 +39,7 @@ public final class MineEngine {
 	private static int identicalPlans;
 	private static long lastPathSig;
 	private static BlockPos lastFeet;
+	private static BlockPos skipPathFor;
 
 	private MineEngine() {
 	}
@@ -59,11 +60,6 @@ public final class MineEngine {
 				PathPlanner.cancel();
 				OreMiner.release(mc);
 				setState(EngineState.ERROR);
-				return;
-			}
-			if ("health".equals(hazard) || "hunger".equals(hazard) || "drop".equals(hazard)) {
-				PathFollower.clear();
-				OreMiner.release(mc);
 				return;
 			}
 		}
@@ -105,7 +101,11 @@ public final class MineEngine {
 			}
 			PathFollower.clear();
 			plannedFor = null;
+			skipPathFor = null;
 			return;
+		}
+		if (skipPathFor != null && !skipPathFor.equals(target)) {
+			skipPathFor = null;
 		}
 		maybePlan(mc, player, target);
 		PathResult ready = PathPlanner.takeReady();
@@ -127,7 +127,11 @@ public final class MineEngine {
 			setState(EngineState.MINING);
 		}
 
-		watchProgress(player, target);
+		if (!OreMiner.mining() && !OreMiner.collecting()) {
+			watchProgress(player, target);
+		} else {
+			noProgress = 0;
+		}
 	}
 
 	private static void tickGoto(Minecraft mc, LocalPlayer player) {
@@ -174,15 +178,18 @@ public final class MineEngine {
 		if (target == null) {
 			return;
 		}
-		if (plannedFor != null && plannedFor.equals(target) && (PathPlanner.busy() || PathFollower.active())) {
+		if (skipPathFor != null && skipPathFor.equals(target)) {
+			return;
+		}
+		if (plannedFor != null && plannedFor.equals(target)) {
 			return;
 		}
 		if (PathPlanner.busy()) {
 			return;
 		}
 		MinePilotConfig c = MinePilotConfig.INSTANCE;
-		var grid = WorldScanner.capture(mc.level, player.blockPosition(),
-			Math.max(c.searchRadius, 16) + 8, 12, 10);
+		int r = Math.min(20, Math.max(12, c.searchRadius));
+		var grid = WorldScanner.capture(mc.level, player.blockPosition(), r, 8, 8);
 		PathPos start = new PathPos(player.blockPosition().getX(), player.blockPosition().getY(), player.blockPosition().getZ());
 		PathPos goal = new PathPos(target.getX(), target.getY(), target.getZ());
 		PathPlanner.request(grid, start, goal, new PathLimits(c.pathMaxNodes, c.pathMaxMs, 256));
@@ -204,6 +211,10 @@ public final class MineEngine {
 			PathFollower.set(result, target.asLong());
 			replanCount = 0;
 			setState(EngineState.NAVIGATING);
+		} else if (job == Job.MINE) {
+			PathFollower.clear();
+			skipPathFor = target.immutable();
+			setState(EngineState.MINING);
 		} else {
 			PathFollower.clear();
 			replanCount++;
@@ -256,6 +267,8 @@ public final class MineEngine {
 		command = "mine";
 		lastError = "";
 		replanCount = 0;
+		skipPathFor = null;
+		plannedFor = null;
 		setState(EngineState.SEARCHING);
 	}
 
@@ -303,6 +316,7 @@ public final class MineEngine {
 		command = "";
 		gotoTarget = null;
 		plannedFor = null;
+		skipPathFor = null;
 		replanCount = 0;
 		planTicks = 0;
 		noProgress = 0;
