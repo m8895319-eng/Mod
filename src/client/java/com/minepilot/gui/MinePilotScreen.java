@@ -168,7 +168,7 @@ public final class MinePilotScreen extends Screen {
 	private void drawMiner(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
 		MinePilotConfig c = MinePilotConfig.INSTANCE;
 		GuiTheme.text(g, font, "Ore Dig", x, y, GuiTheme.TEXT);
-		GuiTheme.muted(g, font, "Walks in close, mines the vein, then picks up the drops.", x, y + 12);
+		GuiTheme.muted(g, font, "Mines only the selected ore, then picks up that ore's drops.", x, y + 12);
 
 		int row = y + 30;
 		toggleRow(g, font, x, row, w, "Enable ore dig  (turns Clicker off)", c.oreMinerEnabled, mx, my, () -> {

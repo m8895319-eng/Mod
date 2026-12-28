@@ -2,6 +2,7 @@ package com.minepilot.oreminer;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -36,6 +37,32 @@ public enum OreType {
 
 	public boolean matches(BlockState state) {
 		return of(state) == this;
+	}
+
+	/** True only for this ore's drops — not tools, blocks, or other minerals. */
+	public boolean matchesDrop(ItemStack stack) {
+		if (stack.isEmpty()) {
+			return false;
+		}
+		Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+		if (id == null) {
+			return false;
+		}
+		String path = id.getPath();
+		return switch (this) {
+			case COAL -> path.equals("coal") || path.contains("coal_ore");
+			case IRON -> path.equals("raw_iron") || path.contains("iron_ore");
+			case COPPER -> path.equals("raw_copper") || path.contains("copper_ore");
+			case GOLD -> path.equals("raw_gold") || path.contains("gold_ore");
+			case REDSTONE -> path.equals("redstone") || path.contains("redstone_ore");
+			case LAPIS -> path.equals("lapis_lazuli") || path.contains("lapis_ore");
+			case DIAMOND -> path.equals("diamond") || path.contains("diamond_ore");
+			case EMERALD -> path.equals("emerald") || path.contains("emerald_ore");
+			case QUARTZ -> path.equals("quartz") || path.contains("quartz_ore");
+			case DEBRIS -> path.equals("ancient_debris") || path.equals("netherite_scrap");
+			case OTHER -> (path.contains("_ore") || path.endsWith("ore") || path.startsWith("raw_"))
+				&& !path.contains("pickaxe") && !path.contains("sword") && !path.contains("block");
+		};
 	}
 
 	public static OreType of(BlockState state) {
