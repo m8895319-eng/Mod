@@ -25,7 +25,24 @@ jobs:
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build
-        run: ./gradlew build --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew build --no-daemon --stacktrace 2>&1 | tee gradle-build.log
+      - name: keep error log
+        if: failure() && github.event_name == 'push'
+        run: |
+          mkdir -p dist
+          {
+            echo '=== grep ==='
+            grep -E 'error:|FAILED|What went wrong|cannot find|incompatible types|symbol' gradle-build.log | tail -n 100
+            echo '=== tail ==='
+            tail -n 80 gradle-build.log
+          } > dist/ci-error.txt || true
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add dist/ci-error.txt
+          git commit -m "CI error log" || true
+          git push || true
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
