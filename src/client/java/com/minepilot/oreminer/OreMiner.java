@@ -28,10 +28,10 @@ import java.util.Set;
  */
 public final class OreMiner {
 	private static final double REACH = 4.5;
-	private static final int STUCK_TICKS = 90;
-	private static final int IDLE_SCAN_TICKS = 25;
-	private static final int MAX_VISITED = 2048;
-	private static final float LOOK_STEP = 8.0F;
+	private static final int STUCK_TICKS = 80;
+	private static final int IDLE_SCAN_TICKS = 12;
+	private static final int MAX_VISITED = 4096;
+	private static final float LOOK_STEP = 14.0F;
 
 	private static BlockPos target;
 	private static BlockPos digPos;
@@ -136,8 +136,11 @@ public final class OreMiner {
 
 		if (walkIfClear(mc, player, level, aim)) {
 			stuckTicks = 0;
-		} else if (++stuckTicks > STUCK_TICKS) {
-			abandonTarget();
+		} else {
+			digPos = chooseDigBlock(player, level, target);
+			if (++stuckTicks > STUCK_TICKS) {
+				abandonTarget();
+			}
 		}
 	}
 
@@ -209,14 +212,22 @@ public final class OreMiner {
 	}
 
 	private static void enqueueVein(ClientLevel level, BlockPos origin, MinePilotConfig config) {
-		for (Direction direction : Direction.values()) {
-			BlockPos next = origin.relative(direction);
-			if (visited.contains(next.asLong())) {
-				continue;
-			}
-			OreType type = OreType.of(level.getBlockState(next));
-			if (type != null && config.isOreEnabled(type)) {
-				vein.add(next);
+		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dy = -1; dy <= 1; dy++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					if (dx == 0 && dy == 0 && dz == 0) {
+						continue;
+					}
+					cursor.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+					if (visited.contains(cursor.asLong())) {
+						continue;
+					}
+					OreType type = OreType.of(level.getBlockState(cursor));
+					if (type != null && config.isOreEnabled(type)) {
+						vein.add(cursor.immutable());
+					}
+				}
 			}
 		}
 	}
@@ -232,48 +243,51 @@ public final class OreMiner {
 		}
 
 		BlockPos origin = player.blockPosition();
-		int radius = Math.min(16, config.searchRadius);
+		int radius = config.searchRadius;
 		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 		int minY = level.getMinY() + 1;
 		int maxY = level.getMaxY() - 1;
 
+		// Expanding shells, closer Y first so it prefers walking over climbing.
 		for (int r = 1; r <= radius; r++) {
-			for (int dx = -r; dx <= r; dx++) {
-				for (int dy = -r; dy <= r; dy++) {
-					for (int dz = -r; dz <= r; dz++) {
-						if (Math.max(Math.max(Math.abs(dx), Math.abs(dy)), Math.abs(dz)) != r) {
-							continue;
+			for (int ady = 0; ady <= r; ady++) {
+				int dyLo = ady == 0 ? 0 : -ady;
+				int dyHi = ady;
+				for (int dy = dyLo; dy <= dyHi; dy += (ady == 0 ? 1 : 2 * ady)) {
+					for (int dx = -r; dx <= r; dx++) {
+						for (int dz = -r; dz <= r; dz++) {
+							if (Math.max(Math.max(Math.abs(dx), Math.abs(dy)), Math.abs(dz)) != r) {
+								continue;
+							}
+							int y = origin.getY() + dy;
+							if (y < minY || y > maxY) {
+								continue;
+							}
+							cursor.set(origin.getX() + dx, y, origin.getZ() + dz);
+							if (visited.contains(cursor.asLong())) {
+								continue;
+							}
+							BlockState state = level.getBlockState(cursor);
+							if (state.isAir()) {
+								continue;
+							}
+							OreType type = OreType.of(state);
+							if (type == null || !config.isOreEnabled(type)) {
+								continue;
+							}
+							target = cursor.immutable();
+							targetType = type;
+							if (visited.size() > MAX_VISITED) {
+								visited.clear();
+							}
+							return;
 						}
-						int y = origin.getY() + dy;
-						if (y < minY || y > maxY) {
-							continue;
-						}
-						cursor.set(origin.getX() + dx, y, origin.getZ() + dz);
-						if (visited.contains(cursor.asLong())) {
-							continue;
-						}
-						BlockState state = level.getBlockState(cursor);
-						if (state.isAir()) {
-							continue;
-						}
-						OreType type = OreType.of(state);
-						if (type == null || !config.isOreEnabled(type)) {
-							continue;
-						}
-						target = cursor.immutable();
-						targetType = type;
-						if (visited.size() > MAX_VISITED) {
-							visited.clear();
-						}
-						return;
 					}
 				}
 			}
 		}
 
-		if (visited.size() > MAX_VISITED) {
-			visited.clear();
-		}
+		visited.clear();
 		target = null;
 		targetType = null;
 	}
