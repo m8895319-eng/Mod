@@ -176,7 +176,21 @@ public final class MinePilotScreen extends Screen {
 			c.stopWhenNoTargets = !c.stopWhenNoTargets;
 			MinePilotConfig.save();
 		});
+		row += 18;
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.miner.quota"), c.quotaEnabled, mx, my, () -> {
+			c.quotaEnabled = !c.quotaEnabled;
+			MinePilotConfig.save();
+		});
 		row += 20;
+		if (c.quotaEnabled) {
+			sliderRow(g, font, x, row, w, Texts.t("minepilot.miner.quota_amount"),
+				Texts.t("minepilot.miner.quota_val", SessionStats.quotaMined, c.quotaAmount),
+				c.quotaAmount, 1, 256, mx, my, "quota", v -> {
+					c.quotaAmount = v;
+					MinePilotConfig.save();
+				});
+			row += 22;
+		}
 
 		GuiTheme.muted(g, font, Texts.t("minepilot.miner.search"), x, row);
 		row += 12;

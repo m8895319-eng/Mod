@@ -47,6 +47,9 @@ public final class MinePilotHud {
 		if (config.hudShowStats) {
 			lines++;
 		}
+		if (config.quotaEnabled) {
+			lines++;
+		}
 		if (style != 0) {
 			lines++;
 		}
@@ -107,6 +110,10 @@ public final class MinePilotHud {
 		}
 		if (config.hudShowStats) {
 			GuiTheme.muted(g, font, Texts.t("minepilot.hud.mined", SessionStats.blocksMined, SessionStats.runtimeLabel()), tx, ty);
+			ty += 11;
+		}
+		if (config.quotaEnabled) {
+			GuiTheme.muted(g, font, Texts.t("minepilot.hud.quota", SessionStats.quotaMined, config.quotaAmount), tx, ty);
 		}
 	}
 

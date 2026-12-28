@@ -6,6 +6,7 @@ import com.minepilot.core.Safety;
 import com.minepilot.core.SessionStats;
 import com.minepilot.logic.MineMode;
 import com.minepilot.logic.OreKind;
+import com.minepilot.logic.QuotaRules;
 import com.minepilot.logic.SearchStrategy;
 import com.minepilot.logic.TargetScore;
 import com.minepilot.toolmanager.ToolManager;
@@ -103,7 +104,8 @@ public final class OreMiner {
 		if (target != null && level.getBlockState(target).isAir()) {
 			SessionStats.mined(target, targetType);
 			visited.add(target.asLong());
-			if (config.mode() != MineMode.SINGLE) {
+			boolean more = QuotaRules.shouldStartNewTarget(config.quotaEnabled, SessionStats.quotaMined, config.quotaAmount);
+			if (more && config.mode() != MineMode.SINGLE) {
 				enqueueVein(level, target, targetType, config);
 			}
 			startLoot(target, targetType);
@@ -114,6 +116,10 @@ public final class OreMiner {
 		}
 
 		if (collectLoot(mc, player, level)) {
+			return;
+		}
+		if (QuotaRules.reached(config.quotaEnabled, SessionStats.quotaMined, config.quotaAmount)) {
+			stop(mc, "minepilot.notify.quota", true);
 			return;
 		}
 
@@ -193,6 +199,7 @@ public final class OreMiner {
 		tickAge = 0;
 		jumping = false;
 		collecting = false;
+		SessionStats.resetQuota();
 	}
 
 	public static boolean isActive() {

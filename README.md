@@ -1,4 +1,4 @@
-# MinePilot 2.1
+# MinePilot 2.2
 
 Клиентский мод Fabric для **Minecraft 26.3**. Весь интерфейс на русском: добыча руд, смена инструмента, автокликер.
 
@@ -17,7 +17,7 @@ English: UI is Russian-only in 2.1. Install the jar below.
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.3.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.3 into `.minecraft/mods`.
-3. Download [`minepilot-2.1.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.1.jar) into the same `mods` folder. Ignore `-sources.jar`.
+3. Download [`minepilot-2.2.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.2.jar) into the same `mods` folder. Ignore `-sources.jar`.
 4. Launch the **Fabric** profile.
 
 The mod is **client-only**. No telemetry, no packet disguises, no anti-cheat bypass. 1.7 remains at [`minepilot-1.7.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.7.jar) if you need to roll back.
@@ -29,7 +29,7 @@ The mod is **client-only**. No telemetry, no packet disguises, no anti-cheat byp
 ./gradlew build
 ```
 
-Output: `build/libs/minepilot-2.1.jar`  
+Output: `build/libs/minepilot-2.2.jar`  
 Tests: `com.minepilot.logic` (ore matching, scores, filler/hazard, tools).
 
 ## Default keys
@@ -108,7 +108,7 @@ MIT. See `LICENSE`.
 
 1. Fabric Loader для 26.3.
 2. Fabric API для 26.3 в `.minecraft/mods`.
-3. Скачать [`minepilot-2.1.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.1.jar) в ту же папку.
+3. Скачать [`minepilot-2.2.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.2.jar) в ту же папку.
 4. Запуск профиля Fabric.
 
 Откат на 1.7: [`minepilot-1.7.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.7.jar).

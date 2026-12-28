@@ -38,6 +38,8 @@ public final class MinePilotConfig {
 	public int maxSearchTicks = 200;
 	public boolean stopWhenNoTargets = false;
 	public boolean pauseOnFullInventory = true;
+	public boolean quotaEnabled = true;
+	public int quotaAmount = 64;
 	public String searchStrategy = SearchStrategy.BALANCED.name();
 	public String mineMode = MineMode.VEIN.name();
 
@@ -284,6 +286,7 @@ public final class MinePilotConfig {
 		searchRadius = ConfigRules.clamp(searchRadius, 8, 32);
 		scanIntervalTicks = ConfigRules.clamp(scanIntervalTicks, 4, 40);
 		maxSearchTicks = ConfigRules.clamp(maxSearchTicks, 40, 400);
+		quotaAmount = ConfigRules.clamp(quotaAmount, 1, 256);
 		durabilityThreshold = ConfigRules.clamp(durabilityThreshold, 1, 50);
 		hudOpacity = ConfigRules.clamp(hudOpacity, 40, 100);
 		hudStyle = ConfigRules.hudStyle(hudStyle);

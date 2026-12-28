@@ -3,7 +3,7 @@
 	"id": "minepilot",
 	"version": "${version}",
 	"name": "MinePilot",
-	"description": "MinePilot 2.1 — клиентский помощник добычи для одиночной игры: копатель руд, смена инструмента, автокликер и тёмное меню на русском.",
+	"description": "MinePilot 2.2 — добыча заданного числа руды с остановкой, меню на русском.",
 	"authors": [
 		"MinePilot"
 	],

@@ -13,6 +13,7 @@ import java.util.Map;
  */
 public final class SessionStats {
 	public static int blocksMined;
+	public static int quotaMined;
 	public static BlockPos lastMined;
 	public static String lastNotice = "";
 	public static long startedAt;
@@ -24,6 +25,7 @@ public final class SessionStats {
 
 	public static void reset() {
 		blocksMined = 0;
+		quotaMined = 0;
 		lastMined = null;
 		lastNotice = "";
 		startedAt = System.currentTimeMillis();
@@ -37,8 +39,15 @@ public final class SessionStats {
 		}
 	}
 
+	public static void resetQuota() {
+		quotaMined = 0;
+	}
+
 	public static void mined(BlockPos pos, OreKind kind) {
 		blocksMined++;
+		if (kind != null) {
+			quotaMined++;
+		}
 		lastMined = pos.immutable();
 		if (kind != null) {
 			byKind.merge(kind, 1, Integer::sum);
