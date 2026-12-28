@@ -107,10 +107,13 @@ public final class GuiTheme {
 	}
 
 	public static int statusColor(String status) {
-		return switch (status.toLowerCase()) {
-			case "on" -> OK;
-			case "paused" -> WARN;
-			default -> MUTED;
-		};
+		String value = status.toLowerCase();
+		if (value.equals("off") || value.equals("idle")) {
+			return MUTED;
+		}
+		if (value.contains("pause")) {
+			return WARN;
+		}
+		return OK;
 	}
 }

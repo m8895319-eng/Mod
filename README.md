@@ -47,23 +47,29 @@ Rebind them in **Options → Controls → MinePilot**.
 
 ## Features
 
-### Auto Clicker
+The two automation modes are **exclusive**: turning one on turns the other off.
 
-Holds or pulses the vanilla **attack** or **use** key. Speed (CPS), extra delay, hold vs click, and left/right button are in the Auto Clicker tab.
+### Auto Clicker (`R`)
+
+A normal clicker. You look, it clicks. It does **not** walk, aim, or search for ores.
+
+- **Hold** — keeps the vanilla attack/use key down (good for mining the block in front of you).
+- **Click** — pulses at the chosen CPS.
+- Left = mine/attack, right = use/place.
+
+### Ore Dig (`G`)
+
+Walks and **digs a 1×2 tunnel** to the ores you selected.
+
+1. Open MinePilot → Ore Dig.
+2. Enable the ores you want.
+3. Press `G` (or the toggle). Clicker turns off automatically.
+
+It scans a radius, paths toward the nearest selected ore, breaks the blocks in the way, mines the vein, then looks for the next deposit. It skips lava, bedrock, and cliffs. Pause with `P`.
 
 ### Smart Tool Switcher
 
 Watches durability of pickaxes, axes, shovels, hoes, and shears. When remaining durability drops to the configured floor (default 5%), it swaps in a matching tool from the inventory, preferring the healthiest spare. If the current block needs a different tool, it switches to the fastest suitable one. If nothing is left, mining stops and you get a short overlay message.
-
-### Ore Miner
-
-1. Open MinePilot → Ore Miner.
-2. Enable the ores you want (coal, iron, copper, gold, redstone, lapis, diamond, emerald, nether quartz, ancient debris, plus other registered `*_ore` / `#c:ores` blocks).
-3. Turn the miner on (`G` or the toggle).
-
-The miner scans a bounded radius, skips already-checked blocks, ignores ores next to lava/fire, refuses cliffs, and will not tunnel through random stone. It looks at an exposed ore, walks forward on solid ground, and mines with the vanilla attack key. Pause with `P`, or turn it off at any time.
-
-If no reachable ore remains, it either waits or shuts itself off (setting on the Ore Miner tab).
 
 ### UI
 

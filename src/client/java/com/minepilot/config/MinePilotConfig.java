@@ -28,7 +28,7 @@ public final class MinePilotConfig {
 	public int autoClickerDelayTicks = 0;
 
 	public boolean oreMinerEnabled = false;
-	public int searchRadius = 8;
+	public int searchRadius = 12;
 	public boolean stopWhenNoTargets = true;
 	public boolean oreCoal = true;
 	public boolean oreIron = true;

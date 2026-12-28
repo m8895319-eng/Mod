@@ -5,11 +5,11 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
 /**
- * Pulses or holds the vanilla attack/use key mappings so mining and
- * interacting go through Minecraft's own input path.
+ * Stand-alone clicker: holds or pulses the vanilla attack/use key on
+ * whatever the crosshair is already pointing at. Does not walk or aim.
  */
 public final class AutoClicker {
-	private static int delayLeft;
+	private static int cooldown;
 	private static boolean pulseDown;
 	private static boolean holding;
 
@@ -28,26 +28,26 @@ public final class AutoClicker {
 			mapping.setDown(true);
 			holding = true;
 			pulseDown = false;
+			cooldown = 0;
 			return;
 		}
 
 		if (pulseDown) {
 			mapping.setDown(false);
 			pulseDown = false;
-			delayLeft = Math.max(0, config.autoClickerDelayTicks);
+			int period = Math.max(0, (20 / Math.max(1, config.autoClickerCps)) - 1);
+			cooldown = period + Math.max(0, config.autoClickerDelayTicks);
 			return;
 		}
 
-		if (delayLeft > 0) {
-			delayLeft--;
+		if (cooldown > 0) {
+			cooldown--;
 			return;
 		}
 
 		mapping.setDown(true);
 		pulseDown = true;
 		holding = true;
-		int cps = Math.max(1, config.autoClickerCps);
-		delayLeft = Math.max(0, (20 / cps) - 1);
 	}
 
 	public static void release(Minecraft mc) {
@@ -58,10 +58,22 @@ public final class AutoClicker {
 		mc.options.keyUse.setDown(false);
 		holding = false;
 		pulseDown = false;
-		delayLeft = 0;
+		cooldown = 0;
 	}
 
 	public static boolean isActive() {
 		return MinePilotConfig.INSTANCE.autoClickerEnabled;
+	}
+
+	public static String modeLabel() {
+		MinePilotConfig config = MinePilotConfig.INSTANCE;
+		if (!config.autoClickerEnabled) {
+			return "Off";
+		}
+		String button = config.autoClickerLeft ? "Left" : "Right";
+		if (config.autoClickerHold) {
+			return "Hold " + button;
+		}
+		return config.autoClickerCps + " CPS " + button;
 	}
 }

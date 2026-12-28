@@ -36,29 +36,32 @@ public final class MinePilotHud {
 		Font font = mc.font;
 		int x = 8;
 		int y = 8;
-		int w = 138;
+		int w = 148;
 		int h = 46;
 
 		float pulse = 1.0F;
 		if (config.animations && active && !AutomationController.paused) {
 			pulse = 0.75F + 0.25F * Mth.sin(System.currentTimeMillis() / 420.0F);
 		}
-		int bg = GuiTheme.PANEL;
-		GuiTheme.fill(g, x, y, w, h, bg);
-		GuiTheme.fill(g, x, y, 2, h, fade(GuiTheme.ACCENT, pulse));
+		GuiTheme.fill(g, x, y, w, h, GuiTheme.PANEL);
+		int accent = config.oreMinerEnabled ? GuiTheme.WARN : GuiTheme.ACCENT;
+		GuiTheme.fill(g, x, y, 2, h, fade(accent, pulse));
 
-		String clicker = AutomationController.paused ? "PAUSED" : (config.autoClickerEnabled ? "CLK" : "clk");
-		String miner = AutomationController.paused ? "PAUSED" : (config.oreMinerEnabled ? "ORE" : "ore");
-		GuiTheme.text(g, font, "MinePilot", x + 8, y + 5, GuiTheme.TEXT);
-		GuiTheme.text(g, font, clicker, x + 8, y + 18, config.autoClickerEnabled && !AutomationController.paused ? GuiTheme.OK : GuiTheme.MUTED);
-		GuiTheme.text(g, font, miner, x + 48, y + 18, config.oreMinerEnabled && !AutomationController.paused ? GuiTheme.OK : GuiTheme.MUTED);
-		GuiTheme.text(g, font, String.valueOf(SessionStats.blocksMined), x + w - 8 - font.width(String.valueOf(SessionStats.blocksMined)), y + 18, GuiTheme.ACCENT);
+		String mode = AutomationController.activeMode();
+		GuiTheme.text(g, font, mode, x + 8, y + 5, GuiTheme.TEXT);
+		GuiTheme.text(g, font, String.valueOf(SessionStats.blocksMined), x + w - 8 - font.width(String.valueOf(SessionStats.blocksMined)), y + 5, GuiTheme.ACCENT);
 
-		String target = OreMiner.currentTarget() == null ? "No target" : OreMiner.targetLabel();
-		if (target.length() > 22) {
-			target = target.substring(0, 21) + "…";
+		if (config.oreMinerEnabled) {
+			GuiTheme.text(g, font, OreMiner.modeLabel(), x + 8, y + 18, AutomationController.paused ? GuiTheme.WARN : GuiTheme.OK);
+			String target = OreMiner.targetLabel();
+			if (target.length() > 24) {
+				target = target.substring(0, 23) + "…";
+			}
+			GuiTheme.muted(g, font, target, x + 8, y + 32);
+		} else {
+			GuiTheme.text(g, font, AutomationController.clickerStatus(), x + 8, y + 18, AutomationController.paused ? GuiTheme.WARN : GuiTheme.OK);
+			GuiTheme.muted(g, font, "Aim at a block, it clicks", x + 8, y + 32);
 		}
-		GuiTheme.muted(g, font, target, x + 8, y + 32);
 	}
 
 	private static int fade(int argb, float pulse) {

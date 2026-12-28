@@ -14,7 +14,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 /**
- * Owns the client tick: keybinds, pause, world transitions, and module order.
+ * Owns the client tick. Auto Clicker and Ore Miner are exclusive modes.
  */
 public final class AutomationController {
 	public static boolean paused;
@@ -44,9 +44,8 @@ public final class AutomationController {
 		}
 
 		if (player.isDeadOrDying()) {
-			if (MinePilotConfig.INSTANCE.oreMinerEnabled || MinePilotConfig.INSTANCE.autoClickerEnabled) {
-				halt(mc, "minepilot.notify.death");
-			}
+			OreMiner.release(mc);
+			AutoClicker.release(mc);
 			return;
 		}
 
@@ -55,21 +54,49 @@ public final class AutomationController {
 
 		if (run) {
 			BlockState looking = lookingBlock(mc);
-			if (!ToolManager.ensureReady(mc, looking) && MinePilotConfig.INSTANCE.oreMinerEnabled) {
-				MinePilotConfig.INSTANCE.oreMinerEnabled = false;
-				MinePilotConfig.save();
-				OreMiner.release(mc);
+			boolean mining = MinePilotConfig.INSTANCE.oreMinerEnabled || MinePilotConfig.INSTANCE.autoClickerEnabled;
+			if (mining && !ToolManager.ensureReady(mc, looking) && MinePilotConfig.INSTANCE.oreMinerEnabled) {
+				setMinerEnabled(mc, false);
+				notify(mc, "minepilot.notify.no_tool");
 			}
 		}
 
-		// Ore miner owns the attack key while it has work to do.
 		if (run && MinePilotConfig.INSTANCE.oreMinerEnabled) {
 			OreMiner.tick(mc, true);
 			AutoClicker.release(mc);
+		} else if (run && MinePilotConfig.INSTANCE.autoClickerEnabled) {
+			OreMiner.tick(mc, false);
+			AutoClicker.tick(mc, true);
 		} else {
 			OreMiner.tick(mc, false);
-			AutoClicker.tick(mc, run);
+			AutoClicker.tick(mc, false);
 		}
+	}
+
+	public static void setClickerEnabled(Minecraft mc, boolean on) {
+		MinePilotConfig.INSTANCE.autoClickerEnabled = on;
+		if (on) {
+			MinePilotConfig.INSTANCE.oreMinerEnabled = false;
+			OreMiner.release(mc);
+			OreMiner.reset();
+			paused = false;
+		} else {
+			AutoClicker.release(mc);
+		}
+		MinePilotConfig.save();
+	}
+
+	public static void setMinerEnabled(Minecraft mc, boolean on) {
+		MinePilotConfig.INSTANCE.oreMinerEnabled = on;
+		if (on) {
+			MinePilotConfig.INSTANCE.autoClickerEnabled = false;
+			AutoClicker.release(mc);
+			OreMiner.reset();
+			paused = false;
+		} else {
+			OreMiner.release(mc);
+		}
+		MinePilotConfig.save();
 	}
 
 	public static void onLeaveWorld(Minecraft mc) {
@@ -77,12 +104,7 @@ public final class AutomationController {
 		OreMiner.release(mc);
 		AutoClicker.release(mc);
 		OreMiner.reset();
-		if (MinePilotConfig.INSTANCE.oreMinerEnabled || MinePilotConfig.INSTANCE.autoClickerEnabled) {
-			MinePilotConfig.INSTANCE.oreMinerEnabled = false;
-			MinePilotConfig.INSTANCE.autoClickerEnabled = false;
-			MinePilotConfig.save();
-			SessionStats.lastNotice = Component.translatable("minepilot.notify.world").getString();
-		}
+		SessionStats.lastNotice = Component.translatable("minepilot.notify.world").getString();
 		SessionStats.reset();
 	}
 
@@ -131,26 +153,14 @@ public final class AutomationController {
 			}
 		}
 		while (ModKeyMappings.toggleClicker.consumeClick()) {
-			MinePilotConfig.INSTANCE.autoClickerEnabled = !MinePilotConfig.INSTANCE.autoClickerEnabled;
-			MinePilotConfig.save();
-			notify(mc, MinePilotConfig.INSTANCE.autoClickerEnabled
-				? "minepilot.notify.clicker.on"
-				: "minepilot.notify.clicker.off");
-			if (!MinePilotConfig.INSTANCE.autoClickerEnabled) {
-				AutoClicker.release(mc);
-			}
+			boolean on = !MinePilotConfig.INSTANCE.autoClickerEnabled;
+			setClickerEnabled(mc, on);
+			notify(mc, on ? "minepilot.notify.clicker.on" : "minepilot.notify.clicker.off");
 		}
 		while (ModKeyMappings.toggleMiner.consumeClick()) {
-			MinePilotConfig.INSTANCE.oreMinerEnabled = !MinePilotConfig.INSTANCE.oreMinerEnabled;
-			MinePilotConfig.save();
-			if (MinePilotConfig.INSTANCE.oreMinerEnabled) {
-				OreMiner.reset();
-				paused = false;
-				notify(mc, "minepilot.notify.miner.on");
-			} else {
-				OreMiner.release(mc);
-				notify(mc, "minepilot.notify.miner.off");
-			}
+			boolean on = !MinePilotConfig.INSTANCE.oreMinerEnabled;
+			setMinerEnabled(mc, on);
+			notify(mc, on ? "minepilot.notify.miner.on" : "minepilot.notify.miner.off");
 		}
 	}
 
@@ -165,13 +175,26 @@ public final class AutomationController {
 		if (!MinePilotConfig.INSTANCE.autoClickerEnabled) {
 			return "Off";
 		}
-		return paused ? "Paused" : "On";
+		return paused ? "Paused" : AutoClicker.modeLabel();
 	}
 
 	public static String minerStatus() {
 		if (!MinePilotConfig.INSTANCE.oreMinerEnabled) {
 			return "Off";
 		}
-		return paused ? "Paused" : "On";
+		return paused ? "Paused" : OreMiner.modeLabel();
+	}
+
+	public static String activeMode() {
+		if (paused) {
+			return "Paused";
+		}
+		if (MinePilotConfig.INSTANCE.oreMinerEnabled) {
+			return "Ore Dig";
+		}
+		if (MinePilotConfig.INSTANCE.autoClickerEnabled) {
+			return "Clicker";
+		}
+		return "Idle";
 	}
 }

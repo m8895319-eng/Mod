@@ -51,4 +51,19 @@ public final class Safety {
 	public static boolean isSolid(BlockGetter level, BlockPos pos) {
 		return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
 	}
+
+	public static boolean isBreakable(BlockGetter level, BlockPos pos) {
+		BlockState state = level.getBlockState(pos);
+		if (state.isAir() || state.is(Blocks.BEDROCK) || state.is(Blocks.BARRIER)) {
+			return false;
+		}
+		FluidState fluid = level.getFluidState(pos);
+		if (isHazard(state, fluid)) {
+			return false;
+		}
+		if (!fluid.isEmpty() && state.getCollisionShape(level, pos).isEmpty()) {
+			return false;
+		}
+		return state.getDestroySpeed(level, pos) >= 0.0F;
+	}
 }

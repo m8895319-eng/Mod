@@ -23,9 +23,9 @@ import java.util.List;
 public final class MinePilotScreen extends Screen {
 	private enum Tab {
 		DASHBOARD("Dashboard"),
-		CLICKER("Auto Clicker"),
-		MINER("Ore Miner"),
-		TOOLS("Tool Manager"),
+		CLICKER("Clicker"),
+		MINER("Ore Dig"),
+		TOOLS("Tools"),
 		SETTINGS("Settings");
 
 		final String label;
@@ -73,7 +73,7 @@ public final class MinePilotScreen extends Screen {
 
 		Font font = this.font;
 		GuiTheme.text(g, font, "MINEPILOT", px + 14, py + 14, GuiTheme.ACCENT);
-		GuiTheme.muted(g, font, "single player", px + 14, py + 26);
+		GuiTheme.muted(g, font, "two exclusive modes", px + 14, py + 26);
 
 		int navY = py + 46;
 		for (Tab candidate : Tab.values()) {
@@ -115,8 +115,8 @@ public final class MinePilotScreen extends Screen {
 
 		int cardY = y + 32;
 		int cardW = (w - 8) / 2;
-		statCard(g, font, x, cardY, cardW, 44, "Auto Clicker", clicker, GuiTheme.statusColor(clicker), mx, my);
-		statCard(g, font, x + cardW + 8, cardY, cardW, 44, "Ore Miner", miner, GuiTheme.statusColor(miner), mx, my);
+		statCard(g, font, x, cardY, cardW, 44, "Clicker", clicker, GuiTheme.statusColor(clicker), mx, my);
+		statCard(g, font, x + cardW + 8, cardY, cardW, 44, "Ore Dig", miner, GuiTheme.statusColor(miner), mx, my);
 		statCard(g, font, x, cardY + 52, cardW, 44, "Mined this session", String.valueOf(SessionStats.blocksMined), GuiTheme.ACCENT, mx, my);
 		statCard(g, font, x + cardW + 8, cardY + 52, cardW, 44, "Target", trim(target, 18), GuiTheme.WARN, mx, my);
 
@@ -133,53 +133,57 @@ public final class MinePilotScreen extends Screen {
 	private void drawClicker(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
 		MinePilotConfig c = MinePilotConfig.INSTANCE;
 		GuiTheme.text(g, font, "Auto Clicker", x, y, GuiTheme.TEXT);
-		GuiTheme.muted(g, font, "Uses vanilla attack / use keys", x, y + 12);
+		GuiTheme.muted(g, font, "Clicks where you look. Does not walk.", x, y + 12);
 
-		int row = y + 36;
-		toggleRow(g, font, x, row, w, "Enabled", c.autoClickerEnabled, mx, my, () -> {
-			c.autoClickerEnabled = !c.autoClickerEnabled;
-			MinePilotConfig.save();
+		int row = y + 32;
+		toggleRow(g, font, x, row, w, "Enable clicker  (turns Ore Dig off)", c.autoClickerEnabled, mx, my, () -> {
+			Minecraft mc = minecraft;
+			if (mc != null) {
+				AutomationController.setClickerEnabled(mc, !c.autoClickerEnabled);
+			}
 		});
 		row += 22;
-		toggleRow(g, font, x, row, w, "Hold mining (instead of pulses)", c.autoClickerHold, mx, my, () -> {
+		toggleRow(g, font, x, row, w, c.autoClickerHold ? "Mode: hold (continuous mine)" : "Mode: click (pulses)", c.autoClickerHold, mx, my, () -> {
 			c.autoClickerHold = !c.autoClickerHold;
 			MinePilotConfig.save();
 		});
 		row += 22;
-		toggleRow(g, font, x, row, w, c.autoClickerLeft ? "Button: left (mine / attack)" : "Button: right (use / place)", c.autoClickerLeft, mx, my, () -> {
+		toggleRow(g, font, x, row, w, c.autoClickerLeft ? "Button: left  (mine / attack)" : "Button: right (use / place)", c.autoClickerLeft, mx, my, () -> {
 			c.autoClickerLeft = !c.autoClickerLeft;
 			MinePilotConfig.save();
 		});
-		row += 28;
-		sliderRow(g, font, x, row, w, "Speed", c.autoClickerCps + " CPS", c.autoClickerCps, 1, 20, mx, my, "cps", v -> {
+		row += 26;
+		sliderRow(g, font, x, row, w, "Click speed", c.autoClickerCps + " CPS", c.autoClickerCps, 1, 20, mx, my, "cps", v -> {
 			c.autoClickerCps = v;
 			MinePilotConfig.save();
 		});
-		row += 28;
-		sliderRow(g, font, x, row, w, "Delay", c.autoClickerDelayTicks + " ticks", c.autoClickerDelayTicks, 0, 20, mx, my, "delay", v -> {
+		row += 26;
+		sliderRow(g, font, x, row, w, "Extra delay", c.autoClickerDelayTicks + " ticks", c.autoClickerDelayTicks, 0, 20, mx, my, "delay", v -> {
 			c.autoClickerDelayTicks = v;
 			MinePilotConfig.save();
 		});
-		GuiTheme.muted(g, font, "Hotkey  " + ModKeyMappings.toggleClicker.getTranslatedKeyMessage().getString(), x, row + 32);
+		GuiTheme.muted(g, font, "Hotkey  " + ModKeyMappings.toggleClicker.getTranslatedKeyMessage().getString() + "   ·   you aim, it clicks", x, row + 28);
 	}
 
 	private void drawMiner(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
 		MinePilotConfig c = MinePilotConfig.INSTANCE;
-		GuiTheme.text(g, font, "Ore Miner", x, y, GuiTheme.TEXT);
-		GuiTheme.muted(g, font, "Only mines selected, reachable ores", x, y + 12);
+		GuiTheme.text(g, font, "Ore Dig", x, y, GuiTheme.TEXT);
+		GuiTheme.muted(g, font, "Walks and tunnels to selected ores.", x, y + 12);
 
-		int row = y + 32;
-		toggleRow(g, font, x, row, w, "Enabled", c.oreMinerEnabled, mx, my, () -> {
-			c.oreMinerEnabled = !c.oreMinerEnabled;
-			MinePilotConfig.save();
+		int row = y + 30;
+		toggleRow(g, font, x, row, w, "Enable ore dig  (turns Clicker off)", c.oreMinerEnabled, mx, my, () -> {
+			Minecraft mc = minecraft;
+			if (mc != null) {
+				AutomationController.setMinerEnabled(mc, !c.oreMinerEnabled);
+			}
 		});
-		row += 22;
-		toggleRow(g, font, x, row, w, "Stop when nothing is left", c.stopWhenNoTargets, mx, my, () -> {
+		row += 20;
+		toggleRow(g, font, x, row, w, "Stop when no ores left", c.stopWhenNoTargets, mx, my, () -> {
 			c.stopWhenNoTargets = !c.stopWhenNoTargets;
 			MinePilotConfig.save();
 		});
-		row += 26;
-		sliderRow(g, font, x, row, w, "Radius", c.searchRadius + " blocks", c.searchRadius, 3, 16, mx, my, "radius", v -> {
+		row += 22;
+		sliderRow(g, font, x, row, w, "Search radius", c.searchRadius + " blocks", c.searchRadius, 3, 16, mx, my, "radius", v -> {
 			c.searchRadius = v;
 			MinePilotConfig.save();
 		});
