@@ -7,15 +7,15 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 /**
- * World overlay via Fabric 26.3 COLLECT_SUBMITS. Uses only the tick cache.
+ * World overlay via Fabric 26.3 COLLECT_SUBMITS. Geometry matches Fabric's
+ * own debugFilledBox test helper — no undocumented line APIs.
  */
 public final class OreEspRenderer {
-	private static final float LINE = 2.2F;
-	private static final float INSET = 0.002F;
+	private static final float SHELL = 0.045F;
 
 	private OreEspRenderer() {
 	}
@@ -42,109 +42,67 @@ public final class OreEspRenderer {
 		boolean outlines = config.espOutlines;
 		boolean tracers = config.espTracers;
 		boolean finder = config.espFinder;
+		if (!outlines && !tracers && !finder) {
+			return;
+		}
 
-		if (outlines || tracers) {
-			matrices.pushPose();
-			matrices.translate(-camera.x, -camera.y, -camera.z);
-			context.submitNodeCollector().submitCustomGeometry(matrices, RenderTypes.linesTranslucent(), (pose, consumer) -> {
-				for (OreEsp.Hit hit : hits) {
-					float[] rgb = EspRules.rgb(hit.kind.accent);
-					if (outlines) {
-						lineBox(pose, consumer,
-							hit.x + INSET, hit.y + INSET, hit.z + INSET,
-							hit.x + 1.0 - INSET, hit.y + 1.0 - INSET, hit.z + 1.0 - INSET,
-							rgb[0], rgb[1], rgb[2], alpha);
-					}
-					if (tracers) {
-						double cx = hit.x + 0.5;
-						double cy = hit.y + 0.5;
-						double cz = hit.z + 0.5;
-						line(pose, consumer, camera.x, camera.y, camera.z, cx, cy, cz, rgb[0], rgb[1], rgb[2], alpha * 0.85F);
-					}
+		matrices.pushPose();
+		matrices.translate(-camera.x, -camera.y, -camera.z);
+		context.submitNodeCollector().submitCustomGeometry(matrices, RenderTypes.debugFilledBox(), (pose, buffer) -> {
+			for (int i = 0; i < hits.length; i++) {
+				OreEsp.Hit hit = hits[i];
+				float[] rgb = EspRules.rgb(hit.kind.accent);
+				int fill = ARGB.colorFromFloat(alpha * 0.22F, rgb[0], rgb[1], rgb[2]);
+				int shell = ARGB.colorFromFloat(alpha, rgb[0], rgb[1], rgb[2]);
+				float x = hit.x;
+				float y = hit.y;
+				float z = hit.z;
+				if (outlines) {
+					shellBox(pose, buffer, x, y, z, x + 1.0F, y + 1.0F, z + 1.0F, shell);
 				}
-			});
-			matrices.popPose();
+				if (finder && i == 0) {
+					filled(pose, buffer, x + 0.12F, y + 0.12F, z + 0.12F, x + 0.88F, y + 0.88F, z + 0.88F, fill);
+				}
+				if (tracers) {
+					dotted(pose, buffer, camera, x + 0.5F, y + 0.5F, z + 0.5F, shell);
+				}
+			}
+		});
+		matrices.popPose();
+	}
+
+	private static void shellBox(
+		PoseStack.Pose pose,
+		VertexConsumer buffer,
+		float minX, float minY, float minZ,
+		float maxX, float maxY, float maxZ,
+		int color
+	) {
+		float t = SHELL;
+		filled(pose, buffer, minX, minY, minZ, maxX, minY + t, maxZ, color);
+		filled(pose, buffer, minX, maxY - t, minZ, maxX, maxY, maxZ, color);
+		filled(pose, buffer, minX, minY, minZ, maxX, maxY, minZ + t, color);
+		filled(pose, buffer, minX, minY, maxZ - t, maxX, maxY, maxZ, color);
+		filled(pose, buffer, minX, minY, minZ, minX + t, maxY, maxZ, color);
+		filled(pose, buffer, maxX - t, minY, minZ, maxX, maxY, maxZ, color);
+	}
+
+	private static void dotted(
+		PoseStack.Pose pose,
+		VertexConsumer buffer,
+		Vec3 from,
+		float toX, float toY, float toZ,
+		int color
+	) {
+		int steps = 10;
+		for (int i = 1; i <= steps; i++) {
+			float t = i / (float) (steps + 1);
+			float x = (float) (from.x + (toX - from.x) * t);
+			float y = (float) (from.y + (toY - from.y) * t);
+			float z = (float) (from.z + (toZ - from.z) * t);
+			float s = 0.035F;
+			filled(pose, buffer, x - s, y - s, z - s, x + s, y + s, z + s, color);
 		}
-
-		if (finder && hits.length > 0) {
-			OreEsp.Hit nearest = hits[0];
-			float[] rgb = EspRules.rgb(nearest.kind.accent);
-			double x = nearest.x;
-			double y = nearest.y;
-			double z = nearest.z;
-			matrices.pushPose();
-			matrices.translate(-camera.x, -camera.y, -camera.z);
-			context.submitNodeCollector().submitCustomGeometry(matrices, RenderTypes.debugFilledBox(), (pose, consumer) ->
-				filled(pose, consumer,
-					(float) (x + 0.08), (float) (y + 0.08), (float) (z + 0.08),
-					(float) (x + 0.92), (float) (y + 0.92), (float) (z + 0.92),
-					rgb[0], rgb[1], rgb[2], alpha * 0.28F)
-			);
-			matrices.popPose();
-		}
-	}
-
-	private static void line(
-		PoseStack.Pose pose,
-		VertexConsumer consumer,
-		double x0, double y0, double z0,
-		double x1, double y1, double z1,
-		float r, float g, float b, float a
-	) {
-		float dx = (float) (x1 - x0);
-		float dy = (float) (y1 - y0);
-		float dz = (float) (z1 - z0);
-		int color = argb(r, g, b, a);
-		Vector3f start = new Vector3f((float) x0, (float) y0, (float) z0);
-		consumer.addVertex(pose, start).setColor(color).setNormal(pose, dx, dy, dz).setLineWidth(LINE);
-		consumer.addVertex(pose, (float) x1, (float) y1, (float) z1).setColor(color).setNormal(pose, dx, dy, dz).setLineWidth(LINE);
-	}
-
-	private static int argb(float r, float g, float b, float a) {
-		int ai = Math.max(0, Math.min(255, Math.round(a * 255.0F)));
-		int ri = Math.max(0, Math.min(255, Math.round(r * 255.0F)));
-		int gi = Math.max(0, Math.min(255, Math.round(g * 255.0F)));
-		int bi = Math.max(0, Math.min(255, Math.round(b * 255.0F)));
-		return (ai << 24) | (ri << 16) | (gi << 8) | bi;
-	}
-
-	private static void lineBox(
-		PoseStack.Pose pose,
-		VertexConsumer consumer,
-		double minX, double minY, double minZ,
-		double maxX, double maxY, double maxZ,
-		float r, float g, float b, float a
-	) {
-		float q = (float) minX;
-		float s = (float) minY;
-		float t = (float) minZ;
-		float u = (float) maxX;
-		float v = (float) maxY;
-		float w = (float) maxZ;
-		edge(pose, consumer, q, s, t, u, s, t, r, g, b, a, 1, 0, 0);
-		edge(pose, consumer, q, s, t, q, v, t, r, g, b, a, 0, 1, 0);
-		edge(pose, consumer, q, s, t, q, s, w, r, g, b, a, 0, 0, 1);
-		edge(pose, consumer, u, s, t, u, v, t, r, g, b, a, 0, 1, 0);
-		edge(pose, consumer, u, v, t, q, v, t, r, g, b, a, -1, 0, 0);
-		edge(pose, consumer, q, v, t, q, v, w, r, g, b, a, 0, 0, 1);
-		edge(pose, consumer, q, v, w, q, s, w, r, g, b, a, 0, -1, 0);
-		edge(pose, consumer, q, s, w, u, s, w, r, g, b, a, 1, 0, 0);
-		edge(pose, consumer, u, s, w, u, s, t, r, g, b, a, 0, 0, -1);
-		edge(pose, consumer, q, v, w, u, v, w, r, g, b, a, 1, 0, 0);
-		edge(pose, consumer, u, s, w, u, v, w, r, g, b, a, 0, 1, 0);
-		edge(pose, consumer, u, v, t, u, v, w, r, g, b, a, 0, 0, 1);
-	}
-
-	private static void edge(
-		PoseStack.Pose pose,
-		VertexConsumer consumer,
-		float x0, float y0, float z0,
-		float x1, float y1, float z1,
-		float r, float g, float b, float a,
-		float nx, float ny, float nz
-	) {
-		consumer.addVertex(pose, x0, y0, z0).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(LINE);
-		consumer.addVertex(pose, x1, y1, z1).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(LINE);
 	}
 
 	private static void filled(
@@ -152,31 +110,31 @@ public final class OreEspRenderer {
 		VertexConsumer consumer,
 		float minX, float minY, float minZ,
 		float maxX, float maxY, float maxZ,
-		float r, float g, float b, float a
+		int color
 	) {
-		consumer.addVertex(pose, minX, minY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, minY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, minY, maxZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, minX, minY, maxZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, minX, maxY, maxZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, maxY, maxZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, maxY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, minX, maxY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, minX, minY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, minX, maxY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, maxY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, minY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, minY, maxZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, maxY, maxZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, minX, maxY, maxZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, minX, minY, maxZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, minX, minY, maxZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, minX, maxY, maxZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, minX, maxY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, minX, minY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, minY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, maxY, minZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, maxY, maxZ).setColor(r, g, b, a);
-		consumer.addVertex(pose, maxX, minY, maxZ).setColor(r, g, b, a);
+		consumer.addVertex(pose, minX, minY, minZ).setColor(color);
+		consumer.addVertex(pose, maxX, minY, minZ).setColor(color);
+		consumer.addVertex(pose, maxX, maxY, minZ).setColor(color);
+		consumer.addVertex(pose, minX, maxY, minZ).setColor(color);
+		consumer.addVertex(pose, maxX, minY, maxZ).setColor(color);
+		consumer.addVertex(pose, minX, minY, maxZ).setColor(color);
+		consumer.addVertex(pose, minX, maxY, maxZ).setColor(color);
+		consumer.addVertex(pose, maxX, maxY, maxZ).setColor(color);
+		consumer.addVertex(pose, minX, minY, maxZ).setColor(color);
+		consumer.addVertex(pose, minX, minY, minZ).setColor(color);
+		consumer.addVertex(pose, minX, maxY, minZ).setColor(color);
+		consumer.addVertex(pose, minX, maxY, maxZ).setColor(color);
+		consumer.addVertex(pose, maxX, minY, minZ).setColor(color);
+		consumer.addVertex(pose, maxX, minY, maxZ).setColor(color);
+		consumer.addVertex(pose, maxX, maxY, maxZ).setColor(color);
+		consumer.addVertex(pose, maxX, maxY, minZ).setColor(color);
+		consumer.addVertex(pose, minX, maxY, minZ).setColor(color);
+		consumer.addVertex(pose, maxX, maxY, minZ).setColor(color);
+		consumer.addVertex(pose, maxX, maxY, maxZ).setColor(color);
+		consumer.addVertex(pose, minX, maxY, maxZ).setColor(color);
+		consumer.addVertex(pose, minX, minY, maxZ).setColor(color);
+		consumer.addVertex(pose, maxX, minY, maxZ).setColor(color);
+		consumer.addVertex(pose, maxX, minY, minZ).setColor(color);
+		consumer.addVertex(pose, minX, minY, minZ).setColor(color);
 	}
 }
