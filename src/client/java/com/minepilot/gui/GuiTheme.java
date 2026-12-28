@@ -119,14 +119,11 @@ public final class GuiTheme {
 
 	public static int statusColor(String status) {
 		String value = status.toLowerCase();
-		if (value.equals("off") || value.equals("idle")) {
+		if (value.equals("off") || value.equals("idle") || value.equals("выкл") || value.equals("ожидание")) {
 			return MUTED;
 		}
-		if (value.contains("pause") || value.contains("search")) {
+		if (value.contains("pause") || value.contains("search") || value.contains("пауз") || value.contains("поиск")) {
 			return WARN;
-		}
-		if (value.contains("loot") || value.contains("mine") || value.contains("walk") || value.contains("hold")) {
-			return OK;
 		}
 		return OK;
 	}

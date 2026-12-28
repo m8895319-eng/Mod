@@ -72,12 +72,11 @@ public final class AutoClicker {
 	public static String modeLabel() {
 		MinePilotConfig config = MinePilotConfig.INSTANCE;
 		if (!config.autoClickerEnabled) {
-			return "Off";
+			return net.minecraft.network.chat.Component.translatable("minepilot.clicker.off").getString();
 		}
-		String button = config.autoClickerLeft ? "Left" : "Right";
 		if (config.autoClickerHold) {
-			return "Hold " + button;
+			return net.minecraft.network.chat.Component.translatable(config.autoClickerLeft ? "minepilot.clicker.hold_left" : "minepilot.clicker.hold_right").getString();
 		}
-		return config.autoClickerCps + " CPS " + button;
+		return net.minecraft.network.chat.Component.translatable(config.autoClickerLeft ? "minepilot.clicker.cps_left" : "minepilot.clicker.cps_right", config.autoClickerCps).getString();
 	}
 }

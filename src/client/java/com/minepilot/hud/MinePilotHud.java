@@ -4,6 +4,7 @@ import com.minepilot.config.MinePilotConfig;
 import com.minepilot.core.AutomationController;
 import com.minepilot.core.SessionStats;
 import com.minepilot.gui.GuiTheme;
+import com.minepilot.gui.Texts;
 import com.minepilot.oreminer.OreMiner;
 import com.minepilot.toolmanager.ToolManager;
 import net.minecraft.client.DeltaTracker;
@@ -12,7 +13,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Compact overlay. Hidden with F1 and when the HUD toggle is off.
+ * Компактный оверлей. Скрывается F1 и выключателем HUD.
  */
 public final class MinePilotHud {
 	private MinePilotHud() {
@@ -35,7 +36,7 @@ public final class MinePilotHud {
 
 		Font font = mc.font;
 		int style = config.hudStyle;
-		int w = style == 2 ? 176 : style == 0 ? 128 : 158;
+		int w = style == 2 ? 210 : style == 0 ? 150 : 188;
 		int lines = 2;
 		if (config.hudShowTarget) {
 			lines++;
@@ -79,37 +80,34 @@ public final class MinePilotHud {
 
 		int tx = x + 8;
 		int ty = y + 5;
-		String title = style == 0 ? "MP 2.0" : "MINEPILOT 2.0";
-		GuiTheme.text(g, font, title, tx, ty, GuiTheme.ACCENT);
+		GuiTheme.text(g, font, Texts.t("minepilot.hud.title"), tx, ty, GuiTheme.ACCENT);
 		ty += 11;
-		String status = AutomationController.paused ? "PAUSED" : (active ? "ACTIVE" : "IDLE");
+		String status = AutomationController.paused
+			? Texts.t("minepilot.status.paused")
+			: (active ? Texts.t("minepilot.status.active") : Texts.t("minepilot.status.idle"));
 		int sc = AutomationController.paused ? GuiTheme.WARN : GuiTheme.OK;
-		GuiTheme.text(g, font, "STATUS  " + status, tx, ty, sc);
+		GuiTheme.text(g, font, Texts.t("minepilot.hud.status", status), tx, ty, sc);
 		ty += 11;
 		if (style != 0) {
-			GuiTheme.muted(g, font, "MINER  " + AutomationController.minerStatus(), tx, ty);
+			GuiTheme.muted(g, font, Texts.t("minepilot.hud.miner", AutomationController.minerStatus()), tx, ty);
 			ty += 11;
 		}
 		if (config.hudShowTarget) {
 			String target = OreMiner.typeLabel();
 			double dist = OreMiner.targetDistance(mc.player);
 			String line = dist > 0.05
-				? "TARGET  " + target + "  " + trimDist(dist)
-				: "TARGET  " + OreMiner.targetLabel();
+				? Texts.t("minepilot.hud.target_dist", target, Texts.t("minepilot.hud.dist", Math.round(dist * 10.0) / 10.0))
+				: Texts.t("minepilot.hud.target", OreMiner.targetLabel());
 			GuiTheme.muted(g, font, clip(font, line, w - 16), tx, ty);
 			ty += 11;
 		}
 		if (config.hudShowTool) {
-			GuiTheme.muted(g, font, clip(font, "TOOL  " + ToolManager.heldLabel(mc.player), w - 16), tx, ty);
+			GuiTheme.muted(g, font, clip(font, Texts.t("minepilot.hud.tool", ToolManager.heldLabel(mc.player)), w - 16), tx, ty);
 			ty += 11;
 		}
 		if (config.hudShowStats) {
-			GuiTheme.muted(g, font, "MINED  " + SessionStats.blocksMined + "   " + SessionStats.runtimeLabel(), tx, ty);
+			GuiTheme.muted(g, font, Texts.t("minepilot.hud.mined", SessionStats.blocksMined, SessionStats.runtimeLabel()), tx, ty);
 		}
-	}
-
-	private static String trimDist(double dist) {
-		return (Math.round(dist * 10.0) / 10.0) + "m";
 	}
 
 	private static String clip(Font font, String line, int max) {

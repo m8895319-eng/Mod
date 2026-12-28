@@ -42,7 +42,8 @@ public final class SessionStats {
 		lastMined = pos.immutable();
 		if (kind != null) {
 			byKind.merge(kind, 1, Integer::sum);
-			pushRecent(kind.name() + "  " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
+			String name = net.minecraft.network.chat.Component.translatable(kind.translationKey()).getString();
+			pushRecent(name + "  " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
 		}
 	}
 
@@ -55,7 +56,7 @@ public final class SessionStats {
 		long sec = Math.max(0L, (System.currentTimeMillis() - startedAt) / 1000L);
 		long m = sec / 60L;
 		long s = sec % 60L;
-		return m + "m " + s + "s";
+		return net.minecraft.network.chat.Component.translatable("minepilot.time", m, s).getString();
 	}
 
 	public static int count(OreKind kind) {

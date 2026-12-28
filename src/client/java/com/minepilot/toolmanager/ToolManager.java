@@ -78,7 +78,7 @@ public final class ToolManager {
 		}
 		ItemStack stack = player.getMainHandItem();
 		if (stack.isEmpty()) {
-			return "Empty";
+			return net.minecraft.network.chat.Component.translatable("minepilot.tool.empty").getString();
 		}
 		String name = stack.getHoverName().getString();
 		if (stack.isDamageableItem()) {
@@ -94,7 +94,7 @@ public final class ToolManager {
 		int slot = findBestSlot(player, null, MinePilotConfig.INSTANCE);
 		int selected = player.getInventory().getSelectedSlot();
 		if (slot < 0 || slot == selected) {
-			return "None";
+			return net.minecraft.network.chat.Component.translatable("minepilot.tool.none").getString();
 		}
 		ItemStack stack = player.getInventory().getItem(slot);
 		return stack.getHoverName().getString() + "  " + remainingPercent(stack) + "%";

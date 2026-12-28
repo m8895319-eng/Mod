@@ -217,28 +217,28 @@ public final class AutomationController {
 
 	public static String clickerStatus() {
 		if (!MinePilotConfig.INSTANCE.autoClickerEnabled) {
-			return "Off";
+			return Component.translatable("minepilot.status.off").getString();
 		}
-		return paused ? "Paused" : AutoClicker.modeLabel();
+		return paused ? Component.translatable("minepilot.status.paused").getString() : AutoClicker.modeLabel();
 	}
 
 	public static String minerStatus() {
 		if (!MinePilotConfig.INSTANCE.oreMinerEnabled) {
-			return "Off";
+			return Component.translatable("minepilot.status.off").getString();
 		}
-		return paused ? "Paused" : OreMiner.modeLabel();
+		return paused ? Component.translatable("minepilot.status.paused").getString() : OreMiner.modeLabel();
 	}
 
 	public static String activeMode() {
 		if (paused) {
-			return "Paused";
+			return Component.translatable("minepilot.status.paused").getString();
 		}
 		if (MinePilotConfig.INSTANCE.oreMinerEnabled) {
-			return "Ore Miner";
+			return Component.translatable("minepilot.dash.miner").getString();
 		}
 		if (MinePilotConfig.INSTANCE.autoClickerEnabled) {
-			return "Clicker";
+			return Component.translatable("minepilot.dash.clicker").getString();
 		}
-		return "Idle";
+		return Component.translatable("minepilot.status.idle").getString();
 	}
 }

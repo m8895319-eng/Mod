@@ -3,7 +3,7 @@
 	"id": "minepilot",
 	"version": "${version}",
 	"name": "MinePilot",
-	"description": "MinePilot 2.0 Ultimate Edition — client-side mining assistant for single-player: ore miner, tool swap, auto clicker, and a dark control-center UI.",
+	"description": "MinePilot 2.1 — клиентский помощник добычи для одиночной игры: копатель руд, смена инструмента, автокликер и тёмное меню на русском.",
 	"authors": [
 		"MinePilot"
 	],

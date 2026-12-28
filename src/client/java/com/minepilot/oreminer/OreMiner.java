@@ -205,26 +205,30 @@ public final class OreMiner {
 
 	public static String targetLabel() {
 		if (collecting) {
-			return "Picking up drops";
+			return net.minecraft.network.chat.Component.translatable("minepilot.status.pickup").getString();
 		}
 		if (target == null) {
-			return "Searching…";
+			return net.minecraft.network.chat.Component.translatable("minepilot.status.searching").getString() + "…";
 		}
-		String type = targetType == null ? "Ore" : net.minecraft.network.chat.Component.translatable(targetType.translationKey()).getString();
+		String type = targetType == null
+			? net.minecraft.network.chat.Component.translatable("minepilot.status.ore").getString()
+			: net.minecraft.network.chat.Component.translatable(targetType.translationKey()).getString();
 		return type + "  " + target.getX() + " " + target.getY() + " " + target.getZ();
 	}
 
 	public static String modeLabel() {
 		if (collecting) {
-			return "Looting";
+			return net.minecraft.network.chat.Component.translatable("minepilot.status.looting").getString();
 		}
 		if (target == null) {
-			return "Searching";
+			return net.minecraft.network.chat.Component.translatable("minepilot.status.searching").getString();
 		}
 		if (owningAttack) {
-			return "Mining";
+			return net.minecraft.network.chat.Component.translatable("minepilot.status.mining").getString();
 		}
-		return jumping ? "Jumping" : "Walking";
+		return jumping
+			? net.minecraft.network.chat.Component.translatable("minepilot.status.jumping").getString()
+			: net.minecraft.network.chat.Component.translatable("minepilot.status.walking").getString();
 	}
 
 	public static String typeLabel() {

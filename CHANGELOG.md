@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1
+
+Весь интерфейс, HUD, статусы и уведомления на русском (в том числе при английской локали игры).
+
 ## 2.0 — Ultimate Edition
 
 - Control-center UI (dark violet), START/STOP, ore priorities, search strategy, mine mode.

@@ -25,16 +25,14 @@ import java.util.function.IntConsumer;
  */
 public final class MinePilotScreen extends Screen {
 	private enum Tab {
-		DASHBOARD("Dashboard"),
-		MINER("Ore Miner"),
-		TOOLS("Tools"),
-		CLICKER("Clicker"),
-		SETTINGS("Settings");
+		DASHBOARD,
+		MINER,
+		TOOLS,
+		CLICKER,
+		SETTINGS;
 
-		final String label;
-
-		Tab(String label) {
-			this.label = label;
+		String label() {
+			return Texts.t("minepilot.tab." + name());
 		}
 	}
 
@@ -49,7 +47,7 @@ public final class MinePilotScreen extends Screen {
 	private int px, py, pw, ph;
 
 	public MinePilotScreen() {
-		super(Component.literal("MinePilot 2.0"));
+		super(Component.translatable("minepilot.hud.title"));
 	}
 
 	@Override
@@ -73,13 +71,13 @@ public final class MinePilotScreen extends Screen {
 		GuiTheme.fill(g, 0, 0, width, height, GuiTheme.OVERLAY);
 		GuiTheme.panel(g, px, py, pw, ph);
 
-		int navW = 118;
+		int navW = 128;
 		GuiTheme.fill(g, px, py, navW, ph, GuiTheme.SIDEBAR);
 		GuiTheme.fill(g, px + navW, py, 1, ph, 0x338B7CFF);
 
 		Font font = this.font;
-		GuiTheme.text(g, font, "MINEPILOT", px + 14, py + 14, GuiTheme.ACCENT);
-		GuiTheme.muted(g, font, "2.0  Ultimate", px + 14, py + 26);
+		GuiTheme.text(g, font, Texts.t("minepilot.ui.brand"), px + 14, py + 14, GuiTheme.ACCENT);
+		GuiTheme.muted(g, font, Texts.t("minepilot.ui.edition"), px + 14, py + 26);
 
 		int navY = py + 46;
 		for (Tab candidate : Tab.values()) {
@@ -91,7 +89,7 @@ public final class MinePilotScreen extends Screen {
 			} else if (hover) {
 				GuiTheme.roundish(g, px + 8, navY, navW - 16, 22, GuiTheme.INNER_HOVER);
 			}
-			GuiTheme.text(g, font, candidate.label, px + 16, navY + 7, selected ? GuiTheme.TEXT : GuiTheme.MUTED);
+			GuiTheme.text(g, font, candidate.label(), px + 16, navY + 7, selected ? GuiTheme.TEXT : GuiTheme.MUTED);
 			int y = navY;
 			hits.add(new Hit("tab-" + candidate.name(), px + 8, y, navW - 16, 22, () -> tab = candidate));
 			navY += 26;
@@ -99,7 +97,7 @@ public final class MinePilotScreen extends Screen {
 
 		boolean running = AutomationController.anyEnabled() && !AutomationController.paused;
 		int by = py + ph - 36;
-		GuiTheme.primaryButton(g, font, px + 10, by, navW - 20, 22, running ? "STOP" : "START", running, GuiTheme.hovered(mouseX, mouseY, px + 10, by, navW - 20, 22));
+		GuiTheme.primaryButton(g, font, px + 10, by, navW - 20, 22, running ? Texts.t("minepilot.ui.stop") : Texts.t("minepilot.ui.start"), running, GuiTheme.hovered(mouseX, mouseY, px + 10, by, navW - 20, 22));
 		hits.add(new Hit("master", px + 10, by, navW - 20, 22, () -> {
 			Minecraft mc = minecraft;
 			if (mc == null) {
@@ -125,8 +123,8 @@ public final class MinePilotScreen extends Screen {
 	}
 
 	private void drawDashboard(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
-		GuiTheme.text(g, font, "Control center", x, y, GuiTheme.TEXT);
-		GuiTheme.muted(g, font, "Status for this world  ·  " + SessionStats.runtimeLabel(), x, y + 12);
+		GuiTheme.text(g, font, Texts.t("minepilot.dash.title"), x, y, GuiTheme.TEXT);
+		GuiTheme.muted(g, font, Texts.t("minepilot.dash.subtitle", SessionStats.runtimeLabel()), x, y + 12);
 
 		Minecraft mc = minecraft;
 		String clicker = AutomationController.clickerStatus();
@@ -136,19 +134,19 @@ public final class MinePilotScreen extends Screen {
 
 		int cardY = y + 30;
 		int cardW = (w - 8) / 2;
-		statCard(g, font, x, cardY, cardW, 42, "Ore Miner", miner, GuiTheme.statusColor(miner), mx, my);
-		statCard(g, font, x + cardW + 8, cardY, cardW, 42, "Clicker", clicker, GuiTheme.statusColor(clicker), mx, my);
-		statCard(g, font, x, cardY + 50, cardW, 42, "Mined", String.valueOf(SessionStats.blocksMined), GuiTheme.ACCENT, mx, my);
-		statCard(g, font, x + cardW + 8, cardY + 50, cardW, 42, "Target", trim(target, 18), GuiTheme.WARN, mx, my);
+		statCard(g, font, x, cardY, cardW, 42, Texts.t("minepilot.dash.miner"), miner, GuiTheme.statusColor(miner), mx, my);
+		statCard(g, font, x + cardW + 8, cardY, cardW, 42, Texts.t("minepilot.dash.clicker"), clicker, GuiTheme.statusColor(clicker), mx, my);
+		statCard(g, font, x, cardY + 50, cardW, 42, Texts.t("minepilot.dash.mined"), String.valueOf(SessionStats.blocksMined), GuiTheme.ACCENT, mx, my);
+		statCard(g, font, x + cardW + 8, cardY + 50, cardW, 42, Texts.t("minepilot.dash.target"), trim(target, 18), GuiTheme.WARN, mx, my);
 
-		GuiTheme.muted(g, font, "Tool  " + trim(tool, 32), x, cardY + 100);
-		GuiTheme.muted(g, font, "Spare  " + trim(ToolManager.spareLabel(mc == null ? null : mc.player), 30), x, cardY + 112);
+		GuiTheme.muted(g, font, Texts.t("minepilot.dash.tool", trim(tool, 32)), x, cardY + 100);
+		GuiTheme.muted(g, font, Texts.t("minepilot.dash.spare", trim(ToolManager.spareLabel(mc == null ? null : mc.player), 30)), x, cardY + 112);
 		if (!SessionStats.lastNotice.isEmpty()) {
 			GuiTheme.text(g, font, trim(SessionStats.lastNotice, 48), x, cardY + 128, GuiTheme.MUTED);
 		}
 
 		int ry = cardY + 148;
-		GuiTheme.muted(g, font, "Recent", x, ry);
+		GuiTheme.muted(g, font, Texts.t("minepilot.dash.recent"), x, ry);
 		ry += 12;
 		for (String line : SessionStats.recentTargets()) {
 			GuiTheme.text(g, font, trim(line, 42), x, ry, GuiTheme.TEXT);
@@ -158,54 +156,54 @@ public final class MinePilotScreen extends Screen {
 
 	private void drawMiner(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
 		MinePilotConfig c = MinePilotConfig.INSTANCE;
-		GuiTheme.text(g, font, "Ore Miner", x, y, GuiTheme.TEXT);
+		GuiTheme.text(g, font, Texts.t("minepilot.miner.title"), x, y, GuiTheme.TEXT);
 		GuiTheme.muted(g, font, OreMiner.modeLabel() + "  ·  " + trim(OreMiner.targetLabel(), 28), x, y + 12);
 
 		int row = y + 28;
-		toggleRow(g, font, x, row, w, "Enable miner", c.oreMinerEnabled, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.miner.enable"), c.oreMinerEnabled, mx, my, () -> {
 			Minecraft mc = minecraft;
 			if (mc != null) {
 				AutomationController.setMinerEnabled(mc, !c.oreMinerEnabled);
 			}
 		});
 		row += 18;
-		toggleRow(g, font, x, row, w, "Pause when inventory is full", c.pauseOnFullInventory, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.miner.fullinv"), c.pauseOnFullInventory, mx, my, () -> {
 			c.pauseOnFullInventory = !c.pauseOnFullInventory;
 			MinePilotConfig.save();
 		});
 		row += 18;
-		toggleRow(g, font, x, row, w, "Stop when nothing is left", c.stopWhenNoTargets, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.miner.stopempty"), c.stopWhenNoTargets, mx, my, () -> {
 			c.stopWhenNoTargets = !c.stopWhenNoTargets;
 			MinePilotConfig.save();
 		});
 		row += 20;
 
-		GuiTheme.muted(g, font, "Search", x, row);
+		GuiTheme.muted(g, font, Texts.t("minepilot.miner.search"), x, row);
 		row += 12;
-		row = chipRow(g, font, x, row, w, mx, my, SearchStrategy.values(), c.strategy(), v -> {
+		row = chipRow(g, font, x, row, w, mx, my, "minepilot.strategy.", SearchStrategy.values(), c.strategy(), v -> {
 			c.searchStrategy = v.name();
 			MinePilotConfig.save();
 		});
 		row += 6;
-		GuiTheme.muted(g, font, "Mine mode", x, row);
+		GuiTheme.muted(g, font, Texts.t("minepilot.miner.minemode"), x, row);
 		row += 12;
-		row = chipRow(g, font, x, row, w, mx, my, MineMode.values(), c.mode(), v -> {
+		row = chipRow(g, font, x, row, w, mx, my, "minepilot.mode.", MineMode.values(), c.mode(), v -> {
 			c.mineMode = v.name();
 			MinePilotConfig.save();
 		});
 		row += 8;
-		sliderRow(g, font, x, row, w, "Radius", c.searchRadius + " bl", c.searchRadius, 8, 32, mx, my, "radius", v -> {
+		sliderRow(g, font, x, row, w, Texts.t("minepilot.miner.radius"), Texts.t("minepilot.miner.radius_val", c.searchRadius), c.searchRadius, 8, 32, mx, my, "radius", v -> {
 			c.searchRadius = v;
 			MinePilotConfig.save();
 		});
 		row += 22;
-		sliderRow(g, font, x, row, w, "Scan interval", c.scanIntervalTicks + " t", c.scanIntervalTicks, 4, 40, mx, my, "scan", v -> {
+		sliderRow(g, font, x, row, w, Texts.t("minepilot.miner.scan"), Texts.t("minepilot.miner.scan_val", c.scanIntervalTicks), c.scanIntervalTicks, 4, 40, mx, my, "scan", v -> {
 			c.scanIntervalTicks = v;
 			MinePilotConfig.save();
 		});
 		row += 20;
 
-		GuiTheme.muted(g, font, "Ores  ·  click to toggle, +/− priority", x, row);
+		GuiTheme.muted(g, font, Texts.t("minepilot.miner.ores"), x, row);
 		row += 12;
 		int col = 0;
 		int chipW = (w - 6) / 2;
@@ -236,48 +234,48 @@ public final class MinePilotScreen extends Screen {
 	private void drawTools(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
 		MinePilotConfig c = MinePilotConfig.INSTANCE;
 		Minecraft mc = minecraft;
-		GuiTheme.text(g, font, "Tool Manager", x, y, GuiTheme.TEXT);
-		GuiTheme.muted(g, font, "Swap before a tool breaks — vanilla inventory only", x, y + 12);
+		GuiTheme.text(g, font, Texts.t("minepilot.tools.title"), x, y, GuiTheme.TEXT);
+		GuiTheme.muted(g, font, Texts.t("minepilot.tools.hint"), x, y + 12);
 
 		int row = y + 32;
-		toggleRow(g, font, x, row, w, "Automatic replacement", c.toolSwapEnabled, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.tools.auto"), c.toolSwapEnabled, mx, my, () -> {
 			c.toolSwapEnabled = !c.toolSwapEnabled;
 			MinePilotConfig.save();
 		});
 		row += 18;
-		toggleRow(g, font, x, row, w, "Prefer remaining durability", c.preferHighestDurability, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.tools.durability"), c.preferHighestDurability, mx, my, () -> {
 			c.preferHighestDurability = !c.preferHighestDurability;
 			MinePilotConfig.save();
 		});
 		row += 18;
-		toggleRow(g, font, x, row, w, "Match tool to the block", c.matchToolToBlock, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.tools.match"), c.matchToolToBlock, mx, my, () -> {
 			c.matchToolToBlock = !c.matchToolToBlock;
 			MinePilotConfig.save();
 		});
 		row += 18;
-		toggleRow(g, font, x, row, w, "Allow enchanted tools", c.allowEnchantedTools, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.tools.enchants"), c.allowEnchantedTools, mx, my, () -> {
 			c.allowEnchantedTools = !c.allowEnchantedTools;
 			MinePilotConfig.save();
 		});
 		row += 18;
-		toggleRow(g, font, x, row, w, "Stop if no spare tool", c.stopWhenNoTool, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.tools.stop"), c.stopWhenNoTool, mx, my, () -> {
 			c.stopWhenNoTool = !c.stopWhenNoTool;
 			MinePilotConfig.save();
 		});
 		row += 22;
-		sliderRow(g, font, x, row, w, "Durability floor", c.durabilityThreshold + "%", c.durabilityThreshold, 1, 40, mx, my, "durability", v -> {
+		sliderRow(g, font, x, row, w, Texts.t("minepilot.tools.floor"), c.durabilityThreshold + "%", c.durabilityThreshold, 1, 40, mx, my, "durability", v -> {
 			c.durabilityThreshold = v;
 			MinePilotConfig.save();
 		});
 		row += 28;
-		GuiTheme.muted(g, font, "Preferred material", x, row);
+		GuiTheme.muted(g, font, Texts.t("minepilot.tools.material"), x, row);
 		row += 12;
 		String[] mats = {"any", "netherite", "diamond", "iron", "stone"};
 		int mx0 = x;
 		for (String mat : mats) {
 			boolean on = mat.equals(c.preferredMaterial);
-			int cw = 64;
-			GuiTheme.chip(g, font, mx0, row, cw, 14, mat, on, GuiTheme.hovered(mx, my, mx0, row, cw, 14), GuiTheme.ACCENT);
+			int cw = 70;
+			GuiTheme.chip(g, font, mx0, row, cw, 14, Texts.t("minepilot.mat." + mat), on, GuiTheme.hovered(mx, my, mx0, row, cw, 14), GuiTheme.ACCENT);
 			String pick = mat;
 			hits.add(new Hit("mat-" + mat, mx0, row, cw, 14, () -> {
 				c.preferredMaterial = pick;
@@ -287,93 +285,92 @@ public final class MinePilotScreen extends Screen {
 		}
 		row += 28;
 		GuiTheme.card(g, x, row, w, 52, false);
-		GuiTheme.muted(g, font, "Held", x + 8, row + 8);
+		GuiTheme.muted(g, font, Texts.t("minepilot.tools.held"), x + 8, row + 8);
 		GuiTheme.text(g, font, trim(ToolManager.heldLabel(mc == null ? null : mc.player), 40), x + 8, row + 20, GuiTheme.TEXT);
-		GuiTheme.muted(g, font, "Best spare  " + trim(ToolManager.spareLabel(mc == null ? null : mc.player), 32), x + 8, row + 34);
+		GuiTheme.muted(g, font, Texts.t("minepilot.tools.spare", trim(ToolManager.spareLabel(mc == null ? null : mc.player), 32)), x + 8, row + 34);
 	}
 
 	private void drawClicker(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
 		MinePilotConfig c = MinePilotConfig.INSTANCE;
-		GuiTheme.text(g, font, "Auto Clicker", x, y, GuiTheme.TEXT);
-		GuiTheme.muted(g, font, "You aim. It clicks. Independent from the miner.", x, y + 12);
+		GuiTheme.text(g, font, Texts.t("minepilot.clicker.title"), x, y, GuiTheme.TEXT);
+		GuiTheme.muted(g, font, Texts.t("minepilot.clicker.hint"), x, y + 12);
 
 		int row = y + 32;
-		toggleRow(g, font, x, row, w, "Enable clicker", c.autoClickerEnabled, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.clicker.enable"), c.autoClickerEnabled, mx, my, () -> {
 			Minecraft mc = minecraft;
 			if (mc != null) {
 				AutomationController.setClickerEnabled(mc, !c.autoClickerEnabled);
 			}
 		});
 		row += 20;
-		toggleRow(g, font, x, row, w, c.autoClickerHold ? "Mode: hold" : "Mode: repeating clicks", c.autoClickerHold, mx, my, () -> {
+		toggleRow(g, font, x, row, w, c.autoClickerHold ? Texts.t("minepilot.clicker.hold") : Texts.t("minepilot.clicker.pulse"), c.autoClickerHold, mx, my, () -> {
 			c.autoClickerHold = !c.autoClickerHold;
 			MinePilotConfig.save();
 		});
 		row += 20;
-		toggleRow(g, font, x, row, w, c.autoClickerLeft ? "Button: left (mine / attack)" : "Button: right (use / place)", c.autoClickerLeft, mx, my, () -> {
+		toggleRow(g, font, x, row, w, c.autoClickerLeft ? Texts.t("minepilot.clicker.left") : Texts.t("minepilot.clicker.right"), c.autoClickerLeft, mx, my, () -> {
 			c.autoClickerLeft = !c.autoClickerLeft;
 			MinePilotConfig.save();
 		});
 		row += 24;
-		sliderRow(g, font, x, row, w, "Click speed", c.autoClickerCps + " CPS", c.autoClickerCps, 1, 20, mx, my, "cps", v -> {
+		sliderRow(g, font, x, row, w, Texts.t("minepilot.clicker.speed"), c.autoClickerCps + " К/с", c.autoClickerCps, 1, 20, mx, my, "cps", v -> {
 			c.autoClickerCps = v;
 			MinePilotConfig.save();
 		});
 		row += 24;
-		sliderRow(g, font, x, row, w, "Extra delay", c.autoClickerDelayTicks + " ticks", c.autoClickerDelayTicks, 0, 20, mx, my, "delay", v -> {
+		sliderRow(g, font, x, row, w, Texts.t("minepilot.clicker.delay"), Texts.t("minepilot.clicker.delay_val", c.autoClickerDelayTicks), c.autoClickerDelayTicks, 0, 20, mx, my, "delay", v -> {
 			c.autoClickerDelayTicks = v;
 			MinePilotConfig.save();
 		});
 		row += 28;
-		GuiTheme.muted(g, font, "Hotkey  " + ModKeyMappings.toggleClicker.getTranslatedKeyMessage().getString(), x, row);
-		GuiTheme.muted(g, font, "While the miner is walking or digging, it keeps the attack key.", x, row + 12);
+		GuiTheme.muted(g, font, Texts.t("minepilot.clicker.hotkey", ModKeyMappings.toggleClicker.getTranslatedKeyMessage().getString()), x, row);
+		GuiTheme.muted(g, font, Texts.t("minepilot.clicker.note"), x, row + 12);
 	}
 
 	private void drawSettings(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
 		MinePilotConfig c = MinePilotConfig.INSTANCE;
-		GuiTheme.text(g, font, "Settings", x, y, GuiTheme.TEXT);
-		GuiTheme.muted(g, font, "Saved to config/minepilot.json  ·  profile " + c.activeProfile, x, y + 12);
+		GuiTheme.text(g, font, Texts.t("minepilot.settings.title"), x, y, GuiTheme.TEXT);
+		GuiTheme.muted(g, font, Texts.t("minepilot.settings.hint", c.activeProfile), x, y + 12);
 
 		int row = y + 30;
-		toggleRow(g, font, x, row, w, "Show HUD", c.hudEnabled, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.settings.hud"), c.hudEnabled, mx, my, () -> {
 			c.hudEnabled = !c.hudEnabled;
 			MinePilotConfig.save();
 		});
 		row += 18;
-		toggleRow(g, font, x, row, w, "HUD: tool", c.hudShowTool, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.settings.hud_tool"), c.hudShowTool, mx, my, () -> {
 			c.hudShowTool = !c.hudShowTool;
 			MinePilotConfig.save();
 		});
 		row += 18;
-		toggleRow(g, font, x, row, w, "HUD: target", c.hudShowTarget, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.settings.hud_target"), c.hudShowTarget, mx, my, () -> {
 			c.hudShowTarget = !c.hudShowTarget;
 			MinePilotConfig.save();
 		});
 		row += 18;
-		toggleRow(g, font, x, row, w, "HUD: stats", c.hudShowStats, mx, my, () -> {
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.settings.hud_stats"), c.hudShowStats, mx, my, () -> {
 			c.hudShowStats = !c.hudShowStats;
 			MinePilotConfig.save();
 		});
 		row += 20;
-		sliderRow(g, font, x, row, w, "HUD opacity", c.hudOpacity + "%", c.hudOpacity, 40, 100, mx, my, "hudop", v -> {
+		sliderRow(g, font, x, row, w, Texts.t("minepilot.settings.opacity"), c.hudOpacity + "%", c.hudOpacity, 40, 100, mx, my, "hudop", v -> {
 			c.hudOpacity = v;
 			MinePilotConfig.save();
 		});
 		row += 20;
-		sliderRow(g, font, x, row, w, "HUD style", styleName(c.hudStyle), c.hudStyle, 0, 2, mx, my, "hudst", v -> {
+		sliderRow(g, font, x, row, w, Texts.t("minepilot.settings.style"), Texts.t("minepilot.hudstyle." + c.hudStyle), c.hudStyle, 0, 2, mx, my, "hudst", v -> {
 			c.hudStyle = v;
 			MinePilotConfig.save();
 		});
 		row += 22;
-		GuiTheme.muted(g, font, "HUD corner", x, row);
+		GuiTheme.muted(g, font, Texts.t("minepilot.settings.corner"), x, row);
 		row += 12;
 		String[] corners = {"top_left", "top_right", "bottom_left", "bottom_right"};
 		int cx = x;
 		for (String corner : corners) {
 			boolean on = corner.equals(c.hudCorner);
 			int cw = (w - 18) / 4;
-			String shortName = corner.replace('_', ' ');
-			GuiTheme.chip(g, font, cx, row, cw, 14, shortName, on, GuiTheme.hovered(mx, my, cx, row, cw, 14), GuiTheme.ACCENT);
+			GuiTheme.chip(g, font, cx, row, cw, 14, Texts.t("minepilot.corner." + corner), on, GuiTheme.hovered(mx, my, cx, row, cw, 14), GuiTheme.ACCENT);
 			String pick = corner;
 			hits.add(new Hit("corner-" + corner, cx, row, cw, 14, () -> {
 				c.hudCorner = pick;
@@ -382,29 +379,29 @@ public final class MinePilotScreen extends Screen {
 			cx += cw + 6;
 		}
 		row += 22;
-		GuiTheme.muted(g, font, "Profiles", x, row);
+		GuiTheme.muted(g, font, Texts.t("minepilot.settings.profiles"), x, row);
 		row += 12;
-		profileChip(g, font, x, row, 70, mx, my, "Default", "default");
-		profileChip(g, font, x + 76, row, 70, mx, my, "Mining", "mining");
-		profileChip(g, font, x + 152, row, 78, mx, my, "Diamonds", "diamonds");
+		profileChip(g, font, x, row, 78, mx, my, Texts.t("minepilot.profile.default"), "default");
+		profileChip(g, font, x + 84, row, 78, mx, my, Texts.t("minepilot.profile.mining"), "mining");
+		profileChip(g, font, x + 168, row, 86, mx, my, Texts.t("minepilot.profile.diamonds"), "diamonds");
 		row += 20;
-		GuiTheme.chip(g, font, x, row, 90, 16, "Export", false, GuiTheme.hovered(mx, my, x, row, 90, 16), GuiTheme.OK);
+		GuiTheme.chip(g, font, x, row, 90, 16, Texts.t("minepilot.settings.export"), false, GuiTheme.hovered(mx, my, x, row, 90, 16), GuiTheme.OK);
 		hits.add(new Hit("export", x, row, 90, 16, () -> {
 			String name = MinePilotConfig.exportProfile(c.activeProfile);
-			SessionStats.lastNotice = name == null ? "Export failed" : "Wrote " + name;
+			SessionStats.lastNotice = name == null ? Texts.t("minepilot.settings.export_fail") : Texts.t("minepilot.settings.exported", name);
 		}));
-		GuiTheme.chip(g, font, x + 100, row, 90, 16, "Reset", false, GuiTheme.hovered(mx, my, x + 100, row, 90, 16), GuiTheme.DANGER);
+		GuiTheme.chip(g, font, x + 100, row, 90, 16, Texts.t("minepilot.settings.reset"), false, GuiTheme.hovered(mx, my, x + 100, row, 90, 16), GuiTheme.DANGER);
 		hits.add(new Hit("reset", x + 100, row, 90, 16, () -> MinePilotConfig.INSTANCE.applyProfile("default")));
 		row += 24;
-		keyRow(g, font, x, row, w, "Menu", ModKeyMappings.openMenu);
+		keyRow(g, font, x, row, w, Texts.t("minepilot.settings.key_menu"), ModKeyMappings.openMenu);
 		row += 12;
-		keyRow(g, font, x, row, w, "Clicker", ModKeyMappings.toggleClicker);
+		keyRow(g, font, x, row, w, Texts.t("minepilot.settings.key_clicker"), ModKeyMappings.toggleClicker);
 		row += 12;
-		keyRow(g, font, x, row, w, "Miner", ModKeyMappings.toggleMiner);
+		keyRow(g, font, x, row, w, Texts.t("minepilot.settings.key_miner"), ModKeyMappings.toggleMiner);
 		row += 12;
-		keyRow(g, font, x, row, w, "Pause", ModKeyMappings.pause);
+		keyRow(g, font, x, row, w, Texts.t("minepilot.settings.key_pause"), ModKeyMappings.pause);
 		row += 12;
-		keyRow(g, font, x, row, w, "HUD", ModKeyMappings.toggleHud);
+		keyRow(g, font, x, row, w, Texts.t("minepilot.settings.key_hud"), ModKeyMappings.toggleHud);
 	}
 
 	private void profileChip(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my, String label, String id) {
@@ -413,27 +410,19 @@ public final class MinePilotScreen extends Screen {
 		hits.add(new Hit("profile-" + id, x, y, w, 16, () -> MinePilotConfig.INSTANCE.applyProfile(id)));
 	}
 
-	private <E extends Enum<E>> int chipRow(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my, E[] values, E current, java.util.function.Consumer<E> pick) {
+	private <E extends Enum<E>> int chipRow(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my, String keyPrefix, E[] values, E current, java.util.function.Consumer<E> pick) {
 		int n = values.length;
 		int cw = Math.max(56, (w - (n - 1) * 6) / n);
 		int cx = x;
 		for (E value : values) {
 			boolean on = value == current;
-			String label = value.name().charAt(0) + value.name().substring(1).toLowerCase();
+			String label = Texts.t(keyPrefix + value.name());
 			GuiTheme.chip(g, font, cx, y, cw, 14, label, on, GuiTheme.hovered(mx, my, cx, y, cw, 14), GuiTheme.ACCENT);
 			E chosen = value;
 			hits.add(new Hit("enum-" + value.name(), cx, y, cw, 14, () -> pick.accept(chosen)));
 			cx += cw + 6;
 		}
 		return y + 16;
-	}
-
-	private static String styleName(int style) {
-		return switch (style) {
-			case 0 -> "Mini";
-			case 2 -> "Wide";
-			default -> "Detailed";
-		};
 	}
 
 	private void statCard(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, String label, String value, int color, int mx, int my) {
