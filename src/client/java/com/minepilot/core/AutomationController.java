@@ -52,13 +52,8 @@ public final class AutomationController {
 		boolean busyScreen = mc.gui.screen() != null;
 		boolean run = !paused && !busyScreen;
 
-		if (run) {
-			BlockState looking = lookingBlock(mc);
-			boolean mining = MinePilotConfig.INSTANCE.oreMinerEnabled || MinePilotConfig.INSTANCE.autoClickerEnabled;
-			if (mining && !ToolManager.ensureReady(mc, looking) && MinePilotConfig.INSTANCE.oreMinerEnabled) {
-				setMinerEnabled(mc, false);
-				notify(mc, "minepilot.notify.no_tool");
-			}
+		if (run && MinePilotConfig.INSTANCE.autoClickerEnabled && !MinePilotConfig.INSTANCE.oreMinerEnabled) {
+			ToolManager.ensureReady(mc, lookingBlock(mc));
 		}
 
 		if (run && MinePilotConfig.INSTANCE.oreMinerEnabled) {

@@ -17,7 +17,7 @@ Client-side Fabric mod for **Minecraft 26.3**. A quiet mining assistant for sing
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.3.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.3 into `.minecraft/mods`.
-3. Download [`minepilot-1.2.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.2.jar) into the same `mods` folder. Ignore `-sources.jar`.
+3. Download [`minepilot-1.3.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.3.jar) into the same `mods` folder. Ignore `-sources.jar`.
 4. Launch the **Fabric** profile.
 
 The mod is **client-only**. It is meant for your own single-player world. It does not add telemetry, disguise packets, or anti-cheat bypasses.
@@ -31,7 +31,7 @@ Minecraft 26.3 is unobfuscated. The Gradle file uses `net.fabricmc.fabric-loom` 
 ./gradlew build
 ```
 
-Output: `build/libs/minepilot-1.2.jar`
+Output: `build/libs/minepilot-1.3.jar`
 
 ## Default keys
 
@@ -59,7 +59,7 @@ A normal clicker. You look, it clicks. It does **not** walk, aim, or search for 
 
 ### Ore Dig (`G`)
 
-Walks, sprints and **digs a 1×2 tunnel** to the ores you selected. Mines while moving.
+Walks to selected ores and mines **one block at a time** (smooth look, no sprint jitter).
 
 1. Open MinePilot → Ore Dig.
 2. Enable the ores you want.
@@ -108,7 +108,7 @@ Settings live in `config/minepilot.json` and are written whenever you change a c
 
 1. Fabric Loader 0.20.1+ для Minecraft 26.3.
 2. Fabric API `0.170.0+26.3` в папку `mods`.
-3. Скачать [`minepilot-1.2.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.2.jar) в ту же папку.
+3. Скачать [`minepilot-1.3.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.3.jar) в ту же папку.
 
 ## Клавиши по умолчанию
 

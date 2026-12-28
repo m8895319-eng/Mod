@@ -28,7 +28,7 @@ public final class MinePilotConfig {
 	public int autoClickerDelayTicks = 0;
 
 	public boolean oreMinerEnabled = false;
-	public int searchRadius = 16;
+	public int searchRadius = 8;
 	public boolean stopWhenNoTargets = false;
 	public boolean oreCoal = true;
 	public boolean oreIron = true;
@@ -113,7 +113,7 @@ public final class MinePilotConfig {
 	public void sanitize() {
 		autoClickerCps = clamp(autoClickerCps, 1, 20);
 		autoClickerDelayTicks = clamp(autoClickerDelayTicks, 0, 40);
-		searchRadius = clamp(searchRadius, 3, 24);
+		searchRadius = clamp(searchRadius, 3, 16);
 		durabilityThreshold = clamp(durabilityThreshold, 1, 50);
 	}
 
