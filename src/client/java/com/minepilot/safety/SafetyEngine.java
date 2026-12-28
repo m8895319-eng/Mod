@@ -32,9 +32,6 @@ public final class SafetyEngine {
 		if (Safety.cellUnsafe(mc.level, feet) || Safety.hasAdjacentLava(mc.level, feet)) {
 			return "lava";
 		}
-		if (player.fallDistance > 3.0F) {
-			return "drop";
-		}
 		last = "";
 		return null;
 	}
