@@ -334,6 +334,11 @@ public final class MinePilotScreen extends Screen {
 			MinePilotConfig.save();
 		});
 		row += 16;
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.miner.selfcheck"), c.selfCheck, mx, my, () -> {
+			c.selfCheck = !c.selfCheck;
+			MinePilotConfig.save();
+		});
+		row += 16;
 		toggleRow(g, font, x, row, w, Texts.t("minepilot.miner.quota"), c.quotaEnabled, mx, my, () -> {
 			c.quotaEnabled = !c.quotaEnabled;
 			MinePilotConfig.save();

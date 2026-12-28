@@ -1,4 +1,4 @@
-# MinePilot 2.5.0 — Underground Cheat Edition
+# MinePilot 2.5.1 — Underground Cheat Edition
 
 Клиентский мод Fabric для **Minecraft 26.3**. Весь интерфейс на русском: ESP руд, добыча, смена инструмента, автокликер.
 
@@ -17,13 +17,14 @@ English: UI is Russian-only. Install the jar below. Single-player only.
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.3.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.3 into `.minecraft/mods`.
-3. Download [`minepilot-2.5.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.5.0.jar) into the same `mods` folder. Ignore `-sources.jar`.
+3. Download [`minepilot-2.5.1.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.5.1.jar) into the same `mods` folder. Ignore `-sources.jar`.
 4. Launch the **Fabric** profile.
 
 The mod is **client-only**. No telemetry, no packet disguises, no anti-cheat bypass, no teleport. ESP shows only blocks the client already knows.
 
 Previous jars remain:
 
+- [`minepilot-2.5.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.5.0.jar)
 - [`minepilot-2.2.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.2.jar)
 - [`minepilot-2.1.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.1.jar)
 - [`minepilot-2.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.0.jar)
@@ -36,7 +37,7 @@ Previous jars remain:
 ./gradlew build
 ```
 
-Output: `build/libs/minepilot-2.5.0.jar`  
+Output: `build/libs/minepilot-2.5.1.jar`  
 Tests: `com.minepilot.logic` (ore matching, scores, filler/hazard, tools, ESP limits, pathing, HUD, profiles).
 
 ## Default keys
@@ -60,7 +61,7 @@ Outlines, tracers, finder highlight, distance/labels, category colors, compact H
 
 ### Ore Miner (`G`)
 
-Walks existing ground, jumps 1-block steps, mines **only the selected ore** (and ordinary stone/dirt in the way), then picks up **that** ore’s drops. Skips lava, void drops, and filler next to lava. Abandons stuck targets.
+Walks existing ground, jumps 1-block steps, mines **only the selected ore** (and ordinary stone/dirt in the way), then picks up **that** ore’s drops. Skips lava, void drops, and filler next to lava. If a path fails it **self-checks** and tries sidestep, jump, tunnel, another tool, a wider scan, or another target.
 
 - Search strategies: Nearest, Priority, Vein, Balanced.
 - Mine modes: Single block, Vein, Continuous.

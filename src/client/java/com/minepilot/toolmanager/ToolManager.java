@@ -28,6 +28,10 @@ public final class ToolManager {
 	}
 
 	public static boolean ensureReady(Minecraft mc, BlockState targetBlock) {
+		return ensureReady(mc, targetBlock, false);
+	}
+
+	public static boolean ensureReady(Minecraft mc, BlockState targetBlock, boolean relax) {
 		MinePilotConfig config = MinePilotConfig.INSTANCE;
 		if (!config.toolSwapEnabled) {
 			return true;
@@ -51,7 +55,10 @@ public final class ToolManager {
 			return true;
 		}
 
-		int best = findBestSlot(player, targetBlock, config);
+		int best = findBestSlot(player, targetBlock, config, relax);
+		if (best < 0 && !relax) {
+			best = findBestSlot(player, targetBlock, config, true);
+		}
 		if (best < 0) {
 			if (heldBroken || (targetBlock != null && (held.isEmpty() || wrongTool))) {
 				AutomationController.notify(mc, "minepilot.notify.no_tool");
@@ -91,7 +98,7 @@ public final class ToolManager {
 		if (player == null) {
 			return "—";
 		}
-		int slot = findBestSlot(player, null, MinePilotConfig.INSTANCE);
+		int slot = findBestSlot(player, null, MinePilotConfig.INSTANCE, false);
 		int selected = player.getInventory().getSelectedSlot();
 		if (slot < 0 || slot == selected) {
 			return net.minecraft.network.chat.Component.translatable("minepilot.tool.none").getString();
@@ -108,21 +115,23 @@ public final class ToolManager {
 		return Math.max(0, (max - stack.getDamageValue()) * 100 / max);
 	}
 
-	private static int findBestSlot(LocalPlayer player, BlockState target, MinePilotConfig config) {
+	private static int findBestSlot(LocalPlayer player, BlockState target, MinePilotConfig config, boolean relax) {
 		Inventory inventory = player.getInventory();
 		int bestSlot = -1;
 		double bestScore = Double.NEGATIVE_INFINITY;
 		ItemStack held = player.getMainHandItem();
 		String family = familyOf(held);
-		int preferred = ToolRules.preferredRank(config.preferredMaterial);
+		int preferred = relax ? 0 : ToolRules.preferredRank(config.preferredMaterial);
+		int threshold = relax ? 1 : config.durabilityThreshold;
+		boolean allowEnchanted = relax || config.allowEnchantedTools;
 
 		for (int slot = 0; slot < PLAYER_INV_SLOTS; slot++) {
 			ItemStack stack = inventory.getItem(slot);
-			if (!isTool(stack) || ToolRules.belowThreshold(remainingPercent(stack), config.durabilityThreshold)) {
+			if (!isTool(stack) || ToolRules.belowThreshold(remainingPercent(stack), threshold)) {
 				continue;
 			}
 			String path = itemPath(stack);
-			if (target == null && !"none".equals(family) && !family.equals(ToolRules.family(path))) {
+			if (!relax && target == null && !"none".equals(family) && !family.equals(ToolRules.family(path))) {
 				continue;
 			}
 			boolean enchanted = stack.isEnchanted();
@@ -131,7 +140,7 @@ public final class ToolManager {
 				remainingPercent(stack),
 				config.preferHighestDurability,
 				enchanted,
-				config.allowEnchantedTools,
+				allowEnchanted,
 				ToolRules.materialRank(path),
 				preferred
 			);

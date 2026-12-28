@@ -9,6 +9,7 @@ import com.minepilot.logic.OreKind;
 import com.minepilot.logic.PathingRules;
 import com.minepilot.logic.QuotaRules;
 import com.minepilot.logic.SearchStrategy;
+import com.minepilot.logic.SelfCheckRules;
 import com.minepilot.logic.TargetScore;
 import com.minepilot.toolmanager.ToolManager;
 import net.minecraft.client.Minecraft;
@@ -44,7 +45,6 @@ public final class OreMiner {
 	private static final int MAX_VISITED = 4096;
 	private static final int SCAN_BUDGET = 9000;
 	private static final int LOOT_TICKS = 24;
-	private static final float LOOK_MAX = 7.0F;
 
 	private static BlockPos target;
 	private static BlockPos digPos;
@@ -65,6 +65,15 @@ public final class OreMiner {
 	private static boolean collecting;
 	private static BlockPos lastFeet;
 	private static int noMoveTicks;
+	private static SelfCheckRules.Plan plan = SelfCheckRules.Plan.KEEP;
+	private static SelfCheckRules.Symptom lastSymptom = SelfCheckRules.Symptom.OK;
+	private static int planAttempt;
+	private static int lookBoostTicks;
+	private static boolean relaxTool;
+	private static boolean widenSearch;
+	private static SearchStrategy overrideStrategy;
+	private static int strategyShifts;
+	private static int recoveries;
 
 	private OreMiner() {
 	}
@@ -98,6 +107,9 @@ public final class OreMiner {
 		}
 
 		tickAge++;
+		if (lookBoostTicks > 0) {
+			lookBoostTicks--;
+		}
 		failedUntil.entrySet().removeIf(e -> e.getValue() < tickAge);
 
 		if (digPos != null && level.getBlockState(digPos).isAir()) {
@@ -139,7 +151,15 @@ public final class OreMiner {
 			if (target == null) {
 				release(mc);
 				if (idleTicks > config.maxSearchTicks) {
-					if (config.stopWhenNoTargets) {
+					if (config.selfCheck) {
+						adopt(SelfCheckRules.Symptom.NO_TARGET, true);
+						applySearchFallback(config);
+						idleTicks = 0;
+						if (config.stopWhenNoTargets && plan == SelfCheckRules.Plan.RESCAN && planAttempt >= 3) {
+							stop(mc, "minepilot.notify.no_target", true);
+							return;
+						}
+					} else if (config.stopWhenNoTargets) {
 						stop(mc, "minepilot.notify.no_target", true);
 					} else {
 						idleTicks = 0;
@@ -159,12 +179,17 @@ public final class OreMiner {
 			lastFeet = feetNow.immutable();
 		}
 		if (owningMove && !owningAttack && PathingRules.stuck(noMoveTicks, STUCK_TICKS)) {
-			abandonTarget();
-			release(mc);
-			return;
+			if (config.selfCheck) {
+				adopt(SelfCheckRules.Symptom.NO_MOVE);
+			} else {
+				abandonTarget();
+				release(mc);
+				return;
+			}
 		}
 
 		if (canMineOre(player, level, target)) {
+			noteProgress();
 			digPos = target;
 			mine(mc, player, level, target);
 			return;
@@ -175,20 +200,35 @@ public final class OreMiner {
 			return;
 		}
 
-		if (walkToward(mc, player, level, target, true)) {
+		boolean sideFirst = config.selfCheck && plan == SelfCheckRules.Plan.SIDESTEP;
+		boolean forceJump = config.selfCheck && plan == SelfCheckRules.Plan.JUMP;
+		if (walkToward(mc, player, level, target, true, sideFirst, forceJump)) {
 			stopAttack(mc);
-			stuckTicks = 0;
+			if (noMoveTicks < 8) {
+				stuckTicks = 0;
+				noteProgress();
+			}
 			return;
 		}
 
-		digPos = chooseDigBlock(player, level, target, targetType);
+		boolean tunnel = config.selfCheck && (plan == SelfCheckRules.Plan.TUNNEL || plan == SelfCheckRules.Plan.KEEP);
+		digPos = chooseDigBlock(player, level, target, targetType, tunnel);
 		if (digPos != null && distanceTo(player, digPos) <= REACH) {
 			mine(mc, player, level, digPos);
 			return;
 		}
 
 		release(mc);
-		if (++stuckTicks > STUCK_TICKS) {
+		if (config.selfCheck) {
+			adopt(noMoveTicks > 12 ? SelfCheckRules.Symptom.NO_MOVE : SelfCheckRules.Symptom.WALK_BLOCKED);
+			if (plan == SelfCheckRules.Plan.ABANDON) {
+				abandonTarget();
+			} else if (plan == SelfCheckRules.Plan.JUMP && player.onGround()) {
+				mc.options.keyJump.setDown(true);
+				owningMove = true;
+				jumping = true;
+			}
+		} else if (++stuckTicks > STUCK_TICKS) {
 			abandonTarget();
 		}
 	}
@@ -217,6 +257,15 @@ public final class OreMiner {
 		collecting = false;
 		lastFeet = null;
 		noMoveTicks = 0;
+		plan = SelfCheckRules.Plan.KEEP;
+		lastSymptom = SelfCheckRules.Symptom.OK;
+		planAttempt = 0;
+		lookBoostTicks = 0;
+		relaxTool = false;
+		widenSearch = false;
+		overrideStrategy = null;
+		strategyShifts = 0;
+		recoveries = 0;
 		SessionStats.resetQuota();
 	}
 
@@ -242,6 +291,11 @@ public final class OreMiner {
 	}
 
 	public static String modeLabel() {
+		if (plan != SelfCheckRules.Plan.KEEP) {
+			return net.minecraft.network.chat.Component.translatable("minepilot.status.recover").getString()
+				+ " · "
+				+ net.minecraft.network.chat.Component.translatable("minepilot.plan." + plan.name()).getString();
+		}
 		if (collecting) {
 			return net.minecraft.network.chat.Component.translatable("minepilot.status.looting").getString();
 		}
@@ -327,7 +381,7 @@ public final class OreMiner {
 
 		BlockPos walkTo = BlockPos.containing(aim.x, player.getY(), aim.z);
 		smoothLook(player, aim);
-		if (!walkToward(mc, player, level, walkTo, false)) {
+		if (!walkToward(mc, player, level, walkTo, false, MinePilotConfig.INSTANCE.selfCheck, false)) {
 			releaseMovement(mc);
 		}
 		return true;
@@ -361,8 +415,16 @@ public final class OreMiner {
 	private static void mine(Minecraft mc, LocalPlayer player, ClientLevel level, BlockPos pos) {
 		if (toolTicks == 0 || ++toolTicks >= 15) {
 			toolTicks = 1;
-			if (!ToolManager.ensureReady(mc, level.getBlockState(pos))) {
-				if (MinePilotConfig.INSTANCE.stopWhenNoTool) {
+			boolean relax = MinePilotConfig.INSTANCE.selfCheck && (relaxTool || plan == SelfCheckRules.Plan.RELAX_TOOL);
+			if (!ToolManager.ensureReady(mc, level.getBlockState(pos), relax)) {
+				if (MinePilotConfig.INSTANCE.selfCheck) {
+					adopt(SelfCheckRules.Symptom.NO_TOOL);
+					if (plan == SelfCheckRules.Plan.RELAX_TOOL) {
+						relaxTool = true;
+					} else if (plan == SelfCheckRules.Plan.ABANDON && MinePilotConfig.INSTANCE.stopWhenNoTool) {
+						stop(mc, "minepilot.notify.no_tool", true);
+					}
+				} else if (MinePilotConfig.INSTANCE.stopWhenNoTool) {
 					stop(mc, "minepilot.notify.no_tool", true);
 				}
 				return;
@@ -373,13 +435,34 @@ public final class OreMiner {
 		if (!aimedAt(player, level, pos)) {
 			stopAttack(mc);
 			releaseMovement(mc);
+			if (MinePilotConfig.INSTANCE.selfCheck) {
+				adopt(SelfCheckRules.Symptom.AIM_MISS);
+				if (plan == SelfCheckRules.Plan.REAIM) {
+					lookBoostTicks = 24;
+					smoothLook(player, dest);
+				} else if (plan == SelfCheckRules.Plan.ABANDON) {
+					abandonTarget();
+				}
+			} else if (++stuckTicks > STUCK_TICKS) {
+				abandonTarget();
+			}
 			return;
 		}
 		mc.options.keyAttack.setDown(true);
 		owningAttack = true;
 		releaseMovement(mc);
 		if (++stuckTicks > STUCK_TICKS) {
-			abandonTarget();
+			if (MinePilotConfig.INSTANCE.selfCheck) {
+				adopt(SelfCheckRules.Symptom.MINE_STUCK);
+				if (plan == SelfCheckRules.Plan.RELAX_TOOL) {
+					relaxTool = true;
+					stuckTicks = 0;
+				} else if (plan == SelfCheckRules.Plan.ABANDON) {
+					abandonTarget();
+				}
+			} else {
+				abandonTarget();
+			}
 		}
 	}
 
@@ -396,12 +479,14 @@ public final class OreMiner {
 	private static void abandonTarget() {
 		if (target != null) {
 			visited.add(target.asLong());
-			failedUntil.put(target.asLong(), tickAge + 200);
+			failedUntil.put(target.asLong(), tickAge + SelfCheckRules.failCooldown(planAttempt));
 		}
 		target = null;
 		targetType = null;
 		digPos = null;
 		stuckTicks = 0;
+		noMoveTicks = 0;
+		recoveries++;
 	}
 
 	private static boolean isStillValid(ClientLevel level, BlockPos pos, MinePilotConfig config) {
@@ -434,7 +519,7 @@ public final class OreMiner {
 	}
 
 	private static void selectTarget(LocalPlayer player, ClientLevel level, MinePilotConfig config) {
-		SearchStrategy strategy = config.strategy();
+		SearchStrategy strategy = overrideStrategy != null ? overrideStrategy : config.strategy();
 		if (strategy == SearchStrategy.VEIN || config.mode() != MineMode.SINGLE) {
 			while (!vein.isEmpty()) {
 				BlockPos next = vein.poll();
@@ -448,7 +533,7 @@ public final class OreMiner {
 		}
 
 		BlockPos origin = player.blockPosition();
-		int radius = config.searchRadius;
+		int radius = widenSearch ? SelfCheckRules.widenRadius(config.searchRadius, 32) : config.searchRadius;
 		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 		int minY = level.getMinY() + 1;
 		int maxY = level.getMaxY() - 1;
@@ -511,7 +596,7 @@ public final class OreMiner {
 			&& lineOfSight(player, level, pos);
 	}
 
-	private static BlockPos chooseDigBlock(LocalPlayer player, ClientLevel level, BlockPos ore, OreKind type) {
+	private static BlockPos chooseDigBlock(LocalPlayer player, ClientLevel level, BlockPos ore, OreKind type, boolean aggressive) {
 		HitResult hit = level.clip(new ClipContext(
 			player.getEyePosition(),
 			Vec3.atCenterOf(ore),
@@ -521,8 +606,7 @@ public final class OreMiner {
 		));
 		if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK) {
 			BlockPos pos = block.getBlockPos();
-			if (!pos.equals(ore) && Safety.allowedToMine(level, pos, type) && distanceTo(player, pos) <= REACH
-				&& !PathingRules.avoidBreakFiller(false, Safety.hasAdjacentLava(level, pos))) {
+			if (!pos.equals(ore) && canTunnel(player, level, pos, type)) {
 				return pos;
 			}
 		}
@@ -532,22 +616,43 @@ public final class OreMiner {
 			return null;
 		}
 		BlockPos head = step.above();
-		if (Safety.allowedToMine(level, head, type) && distanceTo(player, head) <= REACH
-			&& !PathingRules.avoidBreakFiller(false, Safety.hasAdjacentLava(level, head))) {
+		if (canTunnel(player, level, head, type)) {
 			return head;
 		}
-		if (Safety.allowedToMine(level, step, type) && distanceTo(player, step) <= REACH
-			&& !Safety.isDropAhead(level, player.blockPosition(), step)
-			&& !PathingRules.avoidBreakFiller(false, Safety.hasAdjacentLava(level, step))) {
+		if (canTunnel(player, level, step, type) && !Safety.isDropAhead(level, player.blockPosition(), step)) {
 			return step;
+		}
+		if (aggressive) {
+			BlockPos feet = player.blockPosition();
+			int dx = Integer.compare(ore.getX(), feet.getX());
+			int dz = Integer.compare(ore.getZ(), feet.getZ());
+			BlockPos[] extra = {
+				feet.offset(dx, 1, 0),
+				feet.offset(0, 1, dz),
+				feet.offset(dx, 0, dz),
+				feet.above().offset(dx, 0, 0),
+				feet.above().offset(0, 0, dz),
+				feet.offset(dx, 1, dz)
+			};
+			for (BlockPos pos : extra) {
+				if (canTunnel(player, level, pos, type)) {
+					return pos;
+				}
+			}
 		}
 		return null;
 	}
 
-	private static boolean walkToward(Minecraft mc, LocalPlayer player, ClientLevel level, BlockPos aim, boolean lookAtAim) {
+	private static boolean canTunnel(LocalPlayer player, ClientLevel level, BlockPos pos, OreKind type) {
+		return Safety.allowedToMine(level, pos, type)
+			&& distanceTo(player, pos) <= REACH
+			&& !PathingRules.avoidBreakFiller(pos.equals(target), Safety.hasAdjacentLava(level, pos));
+	}
+
+	private static boolean walkToward(Minecraft mc, LocalPlayer player, ClientLevel level, BlockPos aim, boolean lookAtAim, boolean sideFirst, boolean forceJump) {
 		BlockPos feet = player.blockPosition();
 		if (aim.getX() == feet.getX() && aim.getZ() == feet.getZ()) {
-			if (aim.getY() > feet.getY() && player.onGround() && !Safety.isSolid(level, feet.above(2))) {
+			if ((aim.getY() > feet.getY() || forceJump) && player.onGround() && !Safety.isSolid(level, feet.above(2))) {
 				if (lookAtAim) {
 					lookWalk(player, aim, aim);
 				}
@@ -562,14 +667,14 @@ public final class OreMiner {
 			return false;
 		}
 
-		BlockPos step = pickWalkCell(level, feet, aim);
+		BlockPos step = pickWalkCell(level, feet, aim, sideFirst);
 		if (step == null || !canWalkInto(level, feet, step)) {
 			releaseMovement(mc);
 			return false;
 		}
 
 		boolean rise = Safety.isSolid(level, step) && !Safety.isSolid(level, step.above());
-		boolean needJump = player.onGround() && rise;
+		boolean needJump = player.onGround() && (rise || forceJump);
 
 		if (lookAtAim) {
 			lookWalk(player, step, aim);
@@ -582,21 +687,26 @@ public final class OreMiner {
 		return true;
 	}
 
-	private static BlockPos pickWalkCell(ClientLevel level, BlockPos feet, BlockPos aim) {
+	private static BlockPos pickWalkCell(ClientLevel level, BlockPos feet, BlockPos aim, boolean preferSide) {
 		int dx = Integer.compare(aim.getX(), feet.getX());
 		int dz = Integer.compare(aim.getZ(), feet.getZ());
 		BlockPos alongX = dx == 0 ? null : feet.offset(dx, 0, 0);
 		BlockPos alongZ = dz == 0 ? null : feet.offset(0, 0, dz);
+		BlockPos diag = dx != 0 && dz != 0 ? feet.offset(dx, 0, dz) : null;
+		BlockPos left = feet.offset(-dz, 0, dx);
+		BlockPos right = feet.offset(dz, 0, -dx);
 		boolean preferX = Math.abs(aim.getX() - feet.getX()) >= Math.abs(aim.getZ() - feet.getZ());
-		BlockPos first = preferX ? alongX : alongZ;
-		BlockPos second = preferX ? alongZ : alongX;
-		if (first != null && canWalkInto(level, feet, first)) {
-			return first;
+		BlockPos[] order = preferSide
+			? new BlockPos[] {left, right, alongX, alongZ, diag}
+			: (preferX
+				? new BlockPos[] {alongX, alongZ, diag, left, right}
+				: new BlockPos[] {alongZ, alongX, diag, left, right});
+		for (BlockPos candidate : order) {
+			if (candidate != null && canWalkInto(level, feet, candidate)) {
+				return candidate;
+			}
 		}
-		if (second != null && canWalkInto(level, feet, second)) {
-			return second;
-		}
-		return first != null ? first : second;
+		return preferX ? alongX : alongZ;
 	}
 
 	private static BlockPos nextCell(BlockPos feet, BlockPos aim) {
@@ -673,8 +783,10 @@ public final class OreMiner {
 		float pitch = (float) (-(Mth.atan2(dy, horiz) * (180.0 / Math.PI)));
 		float dyaw = Mth.wrapDegrees(yaw - player.getYRot());
 		float dpitch = Mth.wrapDegrees(pitch - player.getXRot());
-		float stepYaw = Mth.clamp(dyaw * 0.32F, -LOOK_MAX, LOOK_MAX);
-		float stepPitch = Mth.clamp(dpitch * 0.32F, -LOOK_MAX, LOOK_MAX);
+		float cap = SelfCheckRules.lookCap(lookBoostTicks > 0);
+		float gain = lookBoostTicks > 0 ? 0.55F : 0.32F;
+		float stepYaw = Mth.clamp(dyaw * gain, -cap, cap);
+		float stepPitch = Mth.clamp(dpitch * gain, -cap, cap);
 		if (Math.abs(dyaw) < 0.35F) {
 			stepYaw = dyaw;
 		}
@@ -683,6 +795,68 @@ public final class OreMiner {
 		}
 		player.setYRot(player.getYRot() + stepYaw);
 		player.setXRot(Mth.clamp(player.getXRot() + stepPitch, -90.0F, 90.0F));
+	}
+
+	private static void adopt(SelfCheckRules.Symptom symptom) {
+		adopt(symptom, tickAge % 15 == 0);
+	}
+
+	private static void adopt(SelfCheckRules.Symptom symptom, boolean bump) {
+		if (symptom == SelfCheckRules.Symptom.OK) {
+			noteProgress();
+			return;
+		}
+		if (symptom != lastSymptom) {
+			lastSymptom = symptom;
+			planAttempt = 0;
+		} else if (bump) {
+			planAttempt++;
+		}
+		SelfCheckRules.Plan next = SelfCheckRules.next(symptom, planAttempt);
+		if (next != plan) {
+			recoveries++;
+		}
+		plan = next;
+		if (plan == SelfCheckRules.Plan.REAIM) {
+			lookBoostTicks = Math.max(lookBoostTicks, 20);
+		}
+		if (plan == SelfCheckRules.Plan.RELAX_TOOL) {
+			relaxTool = true;
+		}
+		if (plan == SelfCheckRules.Plan.WIDEN) {
+			widenSearch = true;
+		}
+	}
+
+	private static void noteProgress() {
+		plan = SelfCheckRules.Plan.KEEP;
+		lastSymptom = SelfCheckRules.Symptom.OK;
+		planAttempt = 0;
+	}
+
+	private static void applySearchFallback(MinePilotConfig config) {
+		switch (plan) {
+			case WIDEN -> {
+				widenSearch = true;
+				recoveries++;
+			}
+			case NEXT_STRATEGY -> {
+				SearchStrategy current = overrideStrategy != null ? overrideStrategy : config.strategy();
+				overrideStrategy = SelfCheckRules.nextStrategy(current);
+				strategyShifts++;
+				recoveries++;
+			}
+			case RESCAN -> {
+				visited.clear();
+				widenSearch = true;
+				overrideStrategy = SelfCheckRules.nextStrategy(
+					overrideStrategy != null ? overrideStrategy : config.strategy()
+				);
+				strategyShifts = 0;
+				recoveries++;
+			}
+			default -> visited.clear();
+		}
 	}
 
 	private static void stopAttack(Minecraft mc) {

@@ -43,6 +43,7 @@ public final class MinePilotConfig {
 	public boolean pauseOnFullInventory = true;
 	public boolean quotaEnabled = true;
 	public int quotaAmount = 64;
+	public boolean selfCheck = true;
 	public String searchStrategy = SearchStrategy.BALANCED.name();
 	public String mineMode = MineMode.VEIN.name();
 
