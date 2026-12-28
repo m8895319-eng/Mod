@@ -6,6 +6,7 @@ import com.minepilot.core.Safety;
 import com.minepilot.core.SessionStats;
 import com.minepilot.logic.MineMode;
 import com.minepilot.logic.OreKind;
+import com.minepilot.logic.PathingRules;
 import com.minepilot.logic.QuotaRules;
 import com.minepilot.logic.SearchStrategy;
 import com.minepilot.logic.TargetScore;
@@ -62,6 +63,8 @@ public final class OreMiner {
 	private static boolean owningMove;
 	private static boolean jumping;
 	private static boolean collecting;
+	private static BlockPos lastFeet;
+	private static int noMoveTicks;
 
 	private OreMiner() {
 	}
@@ -148,6 +151,19 @@ public final class OreMiner {
 		}
 		idleTicks = 0;
 
+		BlockPos feetNow = player.blockPosition();
+		if (lastFeet != null && lastFeet.equals(feetNow)) {
+			noMoveTicks++;
+		} else {
+			noMoveTicks = 0;
+			lastFeet = feetNow.immutable();
+		}
+		if (owningMove && !owningAttack && PathingRules.stuck(noMoveTicks, STUCK_TICKS)) {
+			abandonTarget();
+			release(mc);
+			return;
+		}
+
 		if (canMineOre(player, level, target)) {
 			digPos = target;
 			mine(mc, player, level, target);
@@ -199,6 +215,8 @@ public final class OreMiner {
 		tickAge = 0;
 		jumping = false;
 		collecting = false;
+		lastFeet = null;
+		noMoveTicks = 0;
 		SessionStats.resetQuota();
 	}
 
@@ -503,7 +521,8 @@ public final class OreMiner {
 		));
 		if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK) {
 			BlockPos pos = block.getBlockPos();
-			if (!pos.equals(ore) && Safety.allowedToMine(level, pos, type) && distanceTo(player, pos) <= REACH) {
+			if (!pos.equals(ore) && Safety.allowedToMine(level, pos, type) && distanceTo(player, pos) <= REACH
+				&& !PathingRules.avoidBreakFiller(false, Safety.hasAdjacentLava(level, pos))) {
 				return pos;
 			}
 		}
@@ -513,10 +532,13 @@ public final class OreMiner {
 			return null;
 		}
 		BlockPos head = step.above();
-		if (Safety.allowedToMine(level, head, type) && distanceTo(player, head) <= REACH) {
+		if (Safety.allowedToMine(level, head, type) && distanceTo(player, head) <= REACH
+			&& !PathingRules.avoidBreakFiller(false, Safety.hasAdjacentLava(level, head))) {
 			return head;
 		}
-		if (Safety.allowedToMine(level, step, type) && distanceTo(player, step) <= REACH && !Safety.isDropAhead(level, player.blockPosition(), step)) {
+		if (Safety.allowedToMine(level, step, type) && distanceTo(player, step) <= REACH
+			&& !Safety.isDropAhead(level, player.blockPosition(), step)
+			&& !PathingRules.avoidBreakFiller(false, Safety.hasAdjacentLava(level, step))) {
 			return step;
 		}
 		return null;
@@ -590,22 +612,16 @@ public final class OreMiner {
 	}
 
 	static boolean canWalkInto(ClientLevel level, BlockPos feet, BlockPos step) {
-		if (Safety.cellUnsafe(level, step)) {
-			return false;
-		}
-		boolean rise = Safety.isSolid(level, step);
-		boolean head = Safety.isSolid(level, step.above());
-		if (rise && head) {
-			return false;
-		}
-		if (rise) {
-			return !Safety.isSolid(level, step.above(2)) && !Safety.cellUnsafe(level, step.above());
-		}
-		if (Safety.isDropAhead(level, feet, step)) {
-			return false;
-		}
+		boolean cellUnsafe = Safety.cellUnsafe(level, step);
+		boolean solidStep = Safety.isSolid(level, step);
+		boolean solidHead = Safety.isSolid(level, step.above());
+		boolean solidCeiling = Safety.isSolid(level, step.above(2));
+		boolean dropVoid = Safety.isDropAhead(level, feet, step);
 		BlockState floor = level.getBlockState(step.below());
-		return !Safety.isHazard(floor, level.getFluidState(step.below()));
+		boolean floorHazard = Safety.isHazard(floor, level.getFluidState(step.below()));
+		boolean belowWorld = step.getY() <= level.getMinY();
+		boolean riseUnsafe = solidStep && Safety.cellUnsafe(level, step.above());
+		return PathingRules.canStep(cellUnsafe, solidStep, solidHead, solidCeiling, dropVoid, floorHazard, belowWorld, riseUnsafe);
 	}
 
 	private static double distanceTo(LocalPlayer player, BlockPos pos) {

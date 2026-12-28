@@ -3,7 +3,7 @@
 	"id": "minepilot",
 	"version": "${version}",
 	"name": "MinePilot",
-	"description": "MinePilot 2.2 — добыча заданного числа руды с остановкой, меню на русском.",
+	"description": "MinePilot 2.5.0 — ESP руд, добыча, кликер. Меню на русском. Только одиночная игра.",
 	"authors": [
 		"MinePilot"
 	],

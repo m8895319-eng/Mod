@@ -5,6 +5,7 @@ import com.minepilot.logic.OreKind;
 import com.minepilot.logic.SafetyRules;
 import com.minepilot.oreminer.OreLookup;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
@@ -49,6 +50,16 @@ public final class Safety {
 	public static boolean cellUnsafe(BlockGetter level, BlockPos pos) {
 		return isHazard(level.getBlockState(pos), level.getFluidState(pos))
 			|| isHazard(level.getBlockState(pos.above()), level.getFluidState(pos.above()));
+	}
+
+	public static boolean hasAdjacentLava(BlockGetter level, BlockPos pos) {
+		for (Direction dir : Direction.values()) {
+			BlockPos n = pos.relative(dir);
+			if (level.getFluidState(n).is(FluidTags.LAVA) || level.getBlockState(n).is(Blocks.LAVA)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static boolean isBreakable(BlockGetter level, BlockPos pos) {

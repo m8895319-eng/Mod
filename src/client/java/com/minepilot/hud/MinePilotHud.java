@@ -3,8 +3,10 @@ package com.minepilot.hud;
 import com.minepilot.config.MinePilotConfig;
 import com.minepilot.core.AutomationController;
 import com.minepilot.core.SessionStats;
+import com.minepilot.esp.OreEsp;
 import com.minepilot.gui.GuiTheme;
 import com.minepilot.gui.Texts;
+import com.minepilot.logic.HudLayoutRules;
 import com.minepilot.oreminer.OreMiner;
 import com.minepilot.toolmanager.ToolManager;
 import net.minecraft.client.DeltaTracker;
@@ -29,55 +31,61 @@ public final class MinePilotHud {
 			return;
 		}
 
-		boolean active = config.autoClickerEnabled || config.oreMinerEnabled;
+		boolean minerOn = config.oreMinerEnabled;
+		boolean clickerOn = config.autoClickerEnabled;
+		boolean espOn = config.espEnabled;
+		boolean active = minerOn || clickerOn || espOn;
 		if (!active && !AutomationController.paused) {
 			return;
 		}
 
+		OreEsp.Hit[] espHits = (espOn && config.hudShowEsp && config.espList) ? OreEsp.hits() : new OreEsp.Hit[0];
+		int espLines = Math.min(6, espHits.length);
+		boolean showQuota = config.quotaEnabled && minerOn;
+		int lines = HudLayoutRules.lineCount(
+			config.hudStyle,
+			config.hudShowTarget,
+			config.hudShowTool,
+			config.hudShowStats,
+			showQuota,
+			espOn && config.hudShowEsp,
+			espLines
+		);
+
 		Font font = mc.font;
-		int style = config.hudStyle;
-		int w = style == 2 ? 210 : style == 0 ? 150 : 188;
-		int lines = 2;
-		if (config.hudShowTarget) {
-			lines++;
-		}
-		if (config.hudShowTool) {
-			lines++;
-		}
-		if (config.hudShowStats) {
-			lines++;
-		}
-		if (config.quotaEnabled) {
-			lines++;
-		}
-		if (style != 0) {
-			lines++;
-		}
-		int h = 10 + lines * 11;
+		int w = HudLayoutRules.panelWidth(config.hudStyle, config.hudScale);
+		int h = HudLayoutRules.panelHeight(lines, config.hudScale);
+		int sw = mc.getWindow().getGuiScaledWidth();
+		int sh = mc.getWindow().getGuiScaledHeight();
+		int pad = 8;
 		int x;
 		int y;
-		int pad = 8;
-		switch (config.hudCorner) {
-			case "top_right" -> {
-				x = mc.getWindow().getGuiScaledWidth() - w - pad;
-				y = pad;
-			}
-			case "bottom_left" -> {
-				x = pad;
-				y = mc.getWindow().getGuiScaledHeight() - h - pad;
-			}
-			case "bottom_right" -> {
-				x = mc.getWindow().getGuiScaledWidth() - w - pad;
-				y = mc.getWindow().getGuiScaledHeight() - h - pad;
-			}
-			default -> {
-				x = pad;
-				y = pad;
+		if (config.hudCustom) {
+			x = HudLayoutRules.coord(config.hudX, Math.max(0, sw - w));
+			y = HudLayoutRules.coord(config.hudY, Math.max(0, sh - h));
+		} else {
+			switch (config.hudCorner) {
+				case "top_right" -> {
+					x = sw - w - pad;
+					y = pad;
+				}
+				case "bottom_left" -> {
+					x = pad;
+					y = sh - h - pad;
+				}
+				case "bottom_right" -> {
+					x = sw - w - pad;
+					y = sh - h - pad;
+				}
+				default -> {
+					x = pad;
+					y = pad;
+				}
 			}
 		}
 
 		int panel = GuiTheme.withAlpha(0x10121C, config.hudOpacity);
-		int bar = config.oreMinerEnabled ? GuiTheme.ACCENT : GuiTheme.OK;
+		int bar = minerOn ? GuiTheme.ACCENT : (espOn ? 0xFF5EEAD4 : GuiTheme.OK);
 		GuiTheme.fill(g, x, y, w, h, panel);
 		GuiTheme.fill(g, x, y, 2, h, bar);
 
@@ -91,7 +99,7 @@ public final class MinePilotHud {
 		int sc = AutomationController.paused ? GuiTheme.WARN : GuiTheme.OK;
 		GuiTheme.text(g, font, Texts.t("minepilot.hud.status", status), tx, ty, sc);
 		ty += 11;
-		if (style != 0) {
+		if (config.hudStyle != 0) {
 			GuiTheme.muted(g, font, Texts.t("minepilot.hud.miner", AutomationController.minerStatus()), tx, ty);
 			ty += 11;
 		}
@@ -112,8 +120,30 @@ public final class MinePilotHud {
 			GuiTheme.muted(g, font, Texts.t("minepilot.hud.mined", SessionStats.blocksMined, SessionStats.runtimeLabel()), tx, ty);
 			ty += 11;
 		}
-		if (config.quotaEnabled) {
+		if (showQuota) {
 			GuiTheme.muted(g, font, Texts.t("minepilot.hud.quota", SessionStats.quotaMined, config.quotaAmount), tx, ty);
+			ty += 11;
+		}
+		if (espOn && config.hudShowEsp) {
+			GuiTheme.text(g, font, Texts.t("minepilot.hud.esp", OreEsp.count()), tx, ty, 0xFF5EEAD4);
+			ty += 11;
+			if (config.espList) {
+				int shown = 0;
+				for (OreEsp.Hit hit : espHits) {
+					if (shown >= 6) {
+						break;
+					}
+					String name = config.espLabels
+						? Texts.t(hit.kind.translationKey())
+						: "#";
+					String line = config.espDistance
+						? Texts.t("minepilot.hud.esp_line", name, Texts.t("minepilot.hud.dist", Math.round(hit.dist * 10.0) / 10.0))
+						: name;
+					GuiTheme.muted(g, font, clip(font, line, w - 16), tx, ty);
+					ty += 11;
+					shown++;
+				}
+			}
 		}
 	}
 

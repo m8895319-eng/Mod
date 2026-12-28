@@ -12,6 +12,7 @@ public final class ModKeyMappings {
 	public static KeyMapping toggleMiner;
 	public static KeyMapping pause;
 	public static KeyMapping toggleHud;
+	public static KeyMapping toggleEsp;
 
 	private ModKeyMappings() {
 	}
@@ -46,6 +47,12 @@ public final class ModKeyMappings {
 			"key.minepilot.hud",
 			InputConstants.Type.KEYBOARD,
 			InputConstants.KEY_H,
+			CATEGORY
+		));
+		toggleEsp = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.minepilot.esp",
+			InputConstants.Type.KEYBOARD,
+			InputConstants.KEY_O,
 			CATEGORY
 		));
 	}

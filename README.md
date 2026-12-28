@@ -1,8 +1,8 @@
-# MinePilot 2.2
+# MinePilot 2.5.0 — Underground Cheat Edition
 
-Клиентский мод Fabric для **Minecraft 26.3**. Весь интерфейс на русском: добыча руд, смена инструмента, автокликер.
+Клиентский мод Fabric для **Minecraft 26.3**. Весь интерфейс на русском: ESP руд, добыча, смена инструмента, автокликер.
 
-English: UI is Russian-only in 2.1. Install the jar below.
+English: UI is Russian-only. Install the jar below. Single-player only.
 
 ## Requirements
 
@@ -17,10 +17,17 @@ English: UI is Russian-only in 2.1. Install the jar below.
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.3.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.3 into `.minecraft/mods`.
-3. Download [`minepilot-2.2.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.2.jar) into the same `mods` folder. Ignore `-sources.jar`.
+3. Download [`minepilot-2.5.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.5.0.jar) into the same `mods` folder. Ignore `-sources.jar`.
 4. Launch the **Fabric** profile.
 
-The mod is **client-only**. No telemetry, no packet disguises, no anti-cheat bypass. 1.7 remains at [`minepilot-1.7.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.7.jar) if you need to roll back.
+The mod is **client-only**. No telemetry, no packet disguises, no anti-cheat bypass, no teleport. ESP shows only blocks the client already knows.
+
+Previous jars remain:
+
+- [`minepilot-2.2.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.2.jar)
+- [`minepilot-2.1.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.1.jar)
+- [`minepilot-2.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.0.jar)
+- [`minepilot-1.7.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.7.jar)
 
 ## Build
 
@@ -29,8 +36,8 @@ The mod is **client-only**. No telemetry, no packet disguises, no anti-cheat byp
 ./gradlew build
 ```
 
-Output: `build/libs/minepilot-2.2.jar`  
-Tests: `com.minepilot.logic` (ore matching, scores, filler/hazard, tools).
+Output: `build/libs/minepilot-2.5.0.jar`  
+Tests: `com.minepilot.logic` (ore matching, scores, filler/hazard, tools, ESP limits, pathing, HUD, profiles).
 
 ## Default keys
 
@@ -41,24 +48,25 @@ Rebind in **Options → Controls → MinePilot**.
 | `M` | Open MinePilot |
 | `G` | Toggle ore miner |
 | `R` | Toggle auto clicker |
+| `O` | Toggle ore ESP |
 | `P` | Pause / resume |
 | `H` | Toggle HUD |
 
 ## Features
 
+### Ore ESP (`O`)
+
+Outlines, tracers, finder highlight, distance/labels, category colors, compact HUD list. Cached scan in a limited radius. Unloaded / unknown blocks are not invented.
+
 ### Ore Miner (`G`)
 
-Walks existing ground, jumps 1-block steps, mines **only the selected ore** (and ordinary stone/dirt in the way), then picks up **that** ore’s drops.
+Walks existing ground, jumps 1-block steps, mines **only the selected ore** (and ordinary stone/dirt in the way), then picks up **that** ore’s drops. Skips lava, void drops, and filler next to lava. Abandons stuck targets.
 
 - Search strategies: Nearest, Priority, Vein, Balanced.
 - Mine modes: Single block, Vein, Continuous.
 - Per-ore enable + priority 1–5.
 - Radius 8–32, configurable scan interval.
-- Skips lava, cliffs, chests, other minerals.
-- Pauses when the inventory is full.
-- Other-mod ores via block id (`*_ore`) and the common `c:ores` tag.
-
-It never teleports. Movement is vanilla forward/jump keys.
+- Quota 1–256 then stop after the current block and loot.
 
 ### Auto Clicker (`R`)
 
@@ -66,13 +74,15 @@ You look, it clicks. Hold or repeating CPS, left or right. Independent from the 
 
 ### Tool Manager
 
-Swaps a dying or wrong tool using vanilla hotbar select / inventory SWAP. Optional: durability floor, match-to-block, enchanted tools, preferred material.
+Swaps a dying or wrong tool using vanilla hotbar select / inventory SWAP.
 
 ### UI & HUD
 
-`M` opens a graphite/violet control center: Dashboard (START/STOP), Ore Miner, Tools, Clicker, Settings (profiles, HUD corner/opacity/style). Compact HUD in a chosen corner; hide with `H` or F1.
+`M` opens a graphite/violet control center: Dashboard, Utilities, Ore ESP, Miner, Clicker, Tools, HUD Editor, Settings. HUD: move (corner or custom XY), size, opacity, element toggles.
 
-Settings live in `config/minepilot.json` (atomic replace). Export writes `config/minepilot-profile-<name>.json`.
+Profiles: Default, Diamond Hunter, Iron Mining, Deep Mining, plus custom save/load (`config/minepilot-profile-custom.json`).
+
+Settings live in `config/minepilot.json` (atomic replace).
 
 ## Architecture
 
@@ -83,6 +93,7 @@ Settings live in `config/minepilot.json` (atomic replace). Export writes `config
 | `client` | Fabric client entry |
 | `config` | JSON load/save / profiles |
 | `input` | Key mappings |
+| `esp` | Ore scan cache + world overlay |
 | `oreminer` | Search, walk, mine, loot |
 | `toolmanager` | Tool swap |
 | `autoclicker` | Clicker |
@@ -97,22 +108,3 @@ Settings live in `config/minepilot.json` (atomic replace). Export writes `config
 ## License
 
 MIT. See `LICENSE`.
-
----
-
-# MinePilot 2.0 — Ultimate Edition (RU)
-
-Клиентский мод Fabric для **Minecraft 26.3**. Помощник добычи для одиночной игры.
-
-## Установка
-
-1. Fabric Loader для 26.3.
-2. Fabric API для 26.3 в `.minecraft/mods`.
-3. Скачать [`minepilot-2.2.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.2.jar) в ту же папку.
-4. Запуск профиля Fabric.
-
-Откат на 1.7: [`minepilot-1.7.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-1.7.jar).
-
-Клавиши: `M` меню, `G` добыча, `R` кликер, `P` пауза, `H` HUD.
-
-Добыча идёт ванильными клавишами, без телепорта. В меню Ore Miner задайте руды и приоритеты, стратегию поиска и режим жилы. Кликер работает отдельно; пока шахтёр копает, атака у него.

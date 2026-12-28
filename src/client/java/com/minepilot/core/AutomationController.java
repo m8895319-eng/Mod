@@ -2,6 +2,7 @@ package com.minepilot.core;
 
 import com.minepilot.autoclicker.AutoClicker;
 import com.minepilot.config.MinePilotConfig;
+import com.minepilot.esp.OreEsp;
 import com.minepilot.gui.MinePilotScreen;
 import com.minepilot.input.ModKeyMappings;
 import com.minepilot.oreminer.OreMiner;
@@ -37,6 +38,7 @@ public final class AutomationController {
 		if (!wasInWorld && inWorld) {
 			SessionStats.reset();
 			OreMiner.reset();
+			OreEsp.reset();
 			paused = false;
 			lastDimension = dimensionId(mc);
 		}
@@ -50,14 +52,18 @@ public final class AutomationController {
 		if (lastDimension != null && !lastDimension.equals(dim)) {
 			OreMiner.release(mc);
 			OreMiner.reset();
+			OreEsp.reset();
 			AutoClicker.release(mc);
 			notify(mc, "minepilot.notify.dimension");
 		}
 		lastDimension = dim;
 
+		OreEsp.tick(mc);
+
 		if (player.isDeadOrDying()) {
 			OreMiner.release(mc);
 			AutoClicker.release(mc);
+			OreEsp.reset();
 			return;
 		}
 
@@ -140,6 +146,7 @@ public final class AutomationController {
 		OreMiner.release(mc);
 		AutoClicker.release(mc);
 		OreMiner.reset();
+		OreEsp.reset();
 		lastDimension = null;
 		SessionStats.lastNotice = Component.translatable("minepilot.notify.world").getString();
 		SessionStats.reset();
@@ -199,6 +206,15 @@ public final class AutomationController {
 			setMinerEnabled(mc, on);
 			notify(mc, on ? "minepilot.notify.miner.on" : "minepilot.notify.miner.off");
 		}
+		while (ModKeyMappings.toggleEsp.consumeClick()) {
+			boolean on = !MinePilotConfig.INSTANCE.espEnabled;
+			MinePilotConfig.INSTANCE.espEnabled = on;
+			MinePilotConfig.save();
+			if (!on) {
+				OreEsp.reset();
+			}
+			notify(mc, on ? "minepilot.notify.esp.on" : "minepilot.notify.esp.off");
+		}
 	}
 
 	private static BlockState lookingBlock(Minecraft mc) {
@@ -239,6 +255,16 @@ public final class AutomationController {
 		if (MinePilotConfig.INSTANCE.autoClickerEnabled) {
 			return Component.translatable("minepilot.dash.clicker").getString();
 		}
+		if (MinePilotConfig.INSTANCE.espEnabled) {
+			return Component.translatable("minepilot.dash.esp").getString();
+		}
 		return Component.translatable("minepilot.status.idle").getString();
+	}
+
+	public static String espStatus() {
+		if (!MinePilotConfig.INSTANCE.espEnabled) {
+			return Component.translatable("minepilot.status.off").getString();
+		}
+		return Component.translatable("minepilot.esp.found", OreEsp.count()).getString();
 	}
 }
