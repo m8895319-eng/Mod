@@ -52,6 +52,11 @@ public final class Safety {
 		return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
 	}
 
+	public static boolean cellUnsafe(BlockGetter level, BlockPos pos) {
+		return isHazard(level.getBlockState(pos), level.getFluidState(pos))
+			|| isHazard(level.getBlockState(pos.above()), level.getFluidState(pos.above()));
+	}
+
 	public static boolean isBreakable(BlockGetter level, BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
 		if (state.isAir() || state.is(Blocks.BEDROCK) || state.is(Blocks.BARRIER)) {
