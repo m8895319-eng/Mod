@@ -9,40 +9,51 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Queue;
 import java.util.Set;
 
 /**
- * Walk and jump toward ore, mine walls only when the path is blocked,
- * then finish the vein. Search runs only when there is no target.
+ * Walks in close, mines, then picks up drops. Camera eases instead of snapping.
  */
 public final class OreMiner {
 	private static final double REACH = 4.5;
-	private static final int STUCK_TICKS = 80;
+	private static final double ORE_MINE_RANGE = 2.8;
+	private static final double PICKUP_RANGE = 1.25;
+	private static final int STUCK_TICKS = 90;
 	private static final int IDLE_SCAN_TICKS = 12;
+	private static final int LOOT_TICKS = 28;
 	private static final int MAX_VISITED = 4096;
-	private static final float LOOK_STEP = 16.0F;
+	private static final float LOOK_MAX = 7.0F;
 
 	private static BlockPos target;
 	private static BlockPos digPos;
+	private static BlockPos lootPos;
 	private static OreType targetType;
 	private static final Set<Long> visited = new HashSet<>();
 	private static final Queue<BlockPos> vein = new ArrayDeque<>();
 	private static int idleTicks;
 	private static int stuckTicks;
 	private static int toolTicks;
+	private static int lootTicks;
 	private static boolean owningAttack;
 	private static boolean owningMove;
 	private static boolean jumping;
+	private static boolean collecting;
 
 	private OreMiner() {
 	}
@@ -77,10 +88,15 @@ public final class OreMiner {
 			SessionStats.mined(target);
 			visited.add(target.asLong());
 			enqueueVein(level, target, config);
+			startLoot(target);
 			target = null;
 			targetType = null;
 			digPos = null;
 			stuckTicks = 0;
+		}
+
+		if (collectLoot(mc, player, level)) {
+			return;
 		}
 
 		if (target == null || !isStillValid(level, target)) {
@@ -103,17 +119,19 @@ public final class OreMiner {
 		}
 		idleTicks = 0;
 
-		if (canMine(player, level, target)) {
+		if (digPos != null && Safety.isBreakable(level, digPos) && distanceTo(player, digPos) <= REACH + 0.4) {
+			mine(mc, player, level, digPos);
+			return;
+		}
+
+		if (canMineOre(player, level, target)) {
 			digPos = target;
 			mine(mc, player, level, target);
 			return;
 		}
 
-		if (walkToward(mc, player, level, target)) {
-			if (owningAttack) {
-				mc.options.keyAttack.setDown(false);
-				owningAttack = false;
-			}
+		if (walkToward(mc, player, level, target, true)) {
+			stopAttack(mc);
 			stuckTicks = 0;
 			return;
 		}
@@ -131,30 +149,34 @@ public final class OreMiner {
 	}
 
 	public static void release(Minecraft mc) {
-		if (owningAttack) {
-			mc.options.keyAttack.setDown(false);
-			owningAttack = false;
-		}
+		stopAttack(mc);
 		releaseMovement(mc);
+		collecting = false;
 	}
 
 	public static void reset() {
 		target = null;
 		targetType = null;
 		digPos = null;
+		lootPos = null;
 		vein.clear();
 		visited.clear();
 		idleTicks = 0;
 		stuckTicks = 0;
 		toolTicks = 0;
+		lootTicks = 0;
 		jumping = false;
+		collecting = false;
 	}
 
 	public static boolean isActive() {
-		return MinePilotConfig.INSTANCE.oreMinerEnabled && target != null;
+		return MinePilotConfig.INSTANCE.oreMinerEnabled && (target != null || collecting);
 	}
 
 	public static String targetLabel() {
+		if (collecting) {
+			return "Picking up drops";
+		}
 		if (target == null) {
 			return "Searching…";
 		}
@@ -163,6 +185,9 @@ public final class OreMiner {
 	}
 
 	public static String modeLabel() {
+		if (collecting) {
+			return "Looting";
+		}
 		if (target == null) {
 			return "Searching";
 		}
@@ -176,6 +201,96 @@ public final class OreMiner {
 		return target;
 	}
 
+	private static void startLoot(BlockPos pos) {
+		lootPos = pos.immutable();
+		lootTicks = LOOT_TICKS;
+		collecting = true;
+	}
+
+	private static boolean collectLoot(Minecraft mc, LocalPlayer player, ClientLevel level) {
+		if (lootTicks <= 0 && lootPos == null) {
+			collecting = false;
+			return false;
+		}
+		collecting = true;
+		stopAttack(mc);
+
+		ItemEntity drop = nearestDrop(player, level, lootPos);
+		Vec3 aim;
+		if (drop != null) {
+			aim = drop.position();
+			lootPos = drop.blockPosition();
+		} else if (lootPos != null) {
+			aim = Vec3.atCenterOf(lootPos);
+		} else {
+			lootTicks = 0;
+			collecting = false;
+			return false;
+		}
+
+		double dist = player.position().distanceTo(new Vec3(aim.x, player.getY(), aim.z));
+		if (dist <= PICKUP_RANGE || --lootTicks <= 0) {
+			if (drop == null || dist <= PICKUP_RANGE) {
+				lootPos = null;
+				lootTicks = 0;
+				collecting = false;
+				releaseMovement(mc);
+				return false;
+			}
+		}
+
+		BlockPos walkTo = BlockPos.containing(aim.x, lootPos.getY(), aim.z);
+		smoothLook(player, aim);
+		if (!walkToward(mc, player, level, walkTo, false)) {
+			releaseMovement(mc);
+		}
+		return true;
+	}
+
+	private static ItemEntity nearestDrop(LocalPlayer player, ClientLevel level, BlockPos near) {
+		AABB box = player.getBoundingBox().inflate(10.0);
+		List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, box);
+		ItemEntity best = null;
+		double bestD = Double.MAX_VALUE;
+		Vec3 origin = player.position();
+		for (ItemEntity item : items) {
+			if (!item.isAlive() || !isOreDrop(item.getItem())) {
+				continue;
+			}
+			double d = item.position().distanceToSqr(origin);
+			if (near != null) {
+				d = Math.min(d, item.position().distanceToSqr(Vec3.atCenterOf(near)));
+			}
+			if (d < bestD) {
+				bestD = d;
+				best = item;
+			}
+		}
+		return best;
+	}
+
+	private static boolean isOreDrop(ItemStack stack) {
+		if (stack.isEmpty()) {
+			return false;
+		}
+		Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+		if (id == null) {
+			return false;
+		}
+		String path = id.getPath();
+		return path.contains("_ore")
+			|| path.endsWith("ore")
+			|| path.contains("raw_")
+			|| path.contains("ancient_debris")
+			|| path.contains("netherite_scrap")
+			|| path.equals("coal")
+			|| path.equals("diamond")
+			|| path.equals("emerald")
+			|| path.equals("redstone")
+			|| path.equals("lapis_lazuli")
+			|| path.equals("quartz");
+	}
+
 	private static void mine(Minecraft mc, LocalPlayer player, ClientLevel level, BlockPos pos) {
 		if (toolTicks == 0 || ++toolTicks >= 15) {
 			toolTicks = 1;
@@ -184,7 +299,12 @@ public final class OreMiner {
 				return;
 			}
 		}
-		smoothLook(player, Vec3.atCenterOf(pos));
+		Vec3 dest = Vec3.atCenterOf(pos);
+		smoothLook(player, dest);
+		if (!lookingAt(player, dest, 18.0F)) {
+			releaseMovement(mc);
+			return;
+		}
 		mc.options.keyAttack.setDown(true);
 		owningAttack = true;
 		releaseMovement(mc);
@@ -298,9 +418,9 @@ public final class OreMiner {
 		targetType = null;
 	}
 
-	private static boolean canMine(LocalPlayer player, ClientLevel level, BlockPos pos) {
+	private static boolean canMineOre(LocalPlayer player, ClientLevel level, BlockPos pos) {
 		return Safety.isBreakable(level, pos)
-			&& distanceTo(player, pos) <= REACH
+			&& distanceTo(player, pos) <= ORE_MINE_RANGE
 			&& lineOfSight(player, level, pos);
 	}
 
@@ -333,11 +453,13 @@ public final class OreMiner {
 		return null;
 	}
 
-	private static boolean walkToward(Minecraft mc, LocalPlayer player, ClientLevel level, BlockPos aim) {
+	private static boolean walkToward(Minecraft mc, LocalPlayer player, ClientLevel level, BlockPos aim, boolean lookAtAim) {
 		BlockPos feet = player.blockPosition();
 		if (aim.getX() == feet.getX() && aim.getZ() == feet.getZ()) {
 			if (aim.getY() > feet.getY() && player.onGround() && !Safety.isSolid(level, feet.above(2))) {
-				lookHorizontal(player, aim);
+				if (lookAtAim) {
+					lookWalk(player, aim, aim);
+				}
 				mc.options.keyUp.setDown(false);
 				mc.options.keyJump.setDown(true);
 				mc.options.keySprint.setDown(false);
@@ -356,10 +478,11 @@ public final class OreMiner {
 		}
 
 		boolean rise = Safety.isSolid(level, step) && !Safety.isSolid(level, step.above());
-		boolean climb = aim.getY() > feet.getY();
-		boolean needJump = player.onGround() && (rise || climb);
+		boolean needJump = player.onGround() && rise;
 
-		lookHorizontal(player, step);
+		if (lookAtAim) {
+			lookWalk(player, step, aim);
+		}
 		mc.options.keyUp.setDown(true);
 		mc.options.keyJump.setDown(needJump);
 		mc.options.keySprint.setDown(false);
@@ -397,9 +520,6 @@ public final class OreMiner {
 		return feet.offset(0, 0, dz);
 	}
 
-	/**
-	 * Open corridor, or a 1-block step with room to jump. Two-high walls are not walkable.
-	 */
 	static boolean canWalkInto(ClientLevel level, BlockPos feet, BlockPos step) {
 		if (Safety.cellUnsafe(level, step)) {
 			return false;
@@ -437,9 +557,24 @@ public final class OreMiner {
 		return hit instanceof BlockHitResult block && block.getBlockPos().equals(pos);
 	}
 
-	private static void lookHorizontal(LocalPlayer player, BlockPos pos) {
+	private static void lookWalk(LocalPlayer player, BlockPos step, BlockPos aim) {
 		Vec3 eyes = player.getEyePosition();
-		smoothLook(player, new Vec3(pos.getX() + 0.5, eyes.y, pos.getZ() + 0.5));
+		Vec3 dest = new Vec3(step.getX() + 0.5, eyes.y, step.getZ() + 0.5);
+		double oreY = aim.getY() + 0.5;
+		double mixedY = eyes.y + (oreY - eyes.y) * 0.2;
+		smoothLook(player, new Vec3(dest.x, mixedY, dest.z));
+	}
+
+	private static boolean lookingAt(LocalPlayer player, Vec3 dest, float maxDeg) {
+		Vec3 eyes = player.getEyePosition();
+		double dx = dest.x - eyes.x;
+		double dy = dest.y - eyes.y;
+		double dz = dest.z - eyes.z;
+		double horiz = Math.sqrt(dx * dx + dz * dz);
+		float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
+		float pitch = (float) (-(Mth.atan2(dy, horiz) * (180.0 / Math.PI)));
+		return Math.abs(Mth.wrapDegrees(yaw - player.getYRot())) <= maxDeg
+			&& Math.abs(Mth.wrapDegrees(pitch - player.getXRot())) <= maxDeg;
 	}
 
 	private static void smoothLook(LocalPlayer player, Vec3 dest) {
@@ -450,10 +585,26 @@ public final class OreMiner {
 		double horiz = Math.sqrt(dx * dx + dz * dz);
 		float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
 		float pitch = (float) (-(Mth.atan2(dy, horiz) * (180.0 / Math.PI)));
-		player.setYRot(player.getYRot() + Mth.clamp(Mth.wrapDegrees(yaw - player.getYRot()), -LOOK_STEP, LOOK_STEP));
-		player.setXRot(Mth.clamp(player.getXRot() + Mth.clamp(Mth.wrapDegrees(pitch - player.getXRot()), -LOOK_STEP, LOOK_STEP), -90.0F, 90.0F));
-		player.yRotO = player.getYRot();
-		player.xRotO = player.getXRot();
+		float dyaw = Mth.wrapDegrees(yaw - player.getYRot());
+		float dpitch = Mth.wrapDegrees(pitch - player.getXRot());
+		float stepYaw = Mth.clamp(dyaw * 0.32F, -LOOK_MAX, LOOK_MAX);
+		float stepPitch = Mth.clamp(dpitch * 0.32F, -LOOK_MAX, LOOK_MAX);
+		if (Math.abs(dyaw) < 0.35F) {
+			stepYaw = dyaw;
+		}
+		if (Math.abs(dpitch) < 0.35F) {
+			stepPitch = dpitch;
+		}
+		player.setYRot(player.getYRot() + stepYaw);
+		player.setXRot(Mth.clamp(player.getXRot() + stepPitch, -90.0F, 90.0F));
+	}
+
+	private static void stopAttack(Minecraft mc) {
+		if (!owningAttack) {
+			return;
+		}
+		mc.options.keyAttack.setDown(false);
+		owningAttack = false;
 	}
 
 	private static void releaseMovement(Minecraft mc) {
