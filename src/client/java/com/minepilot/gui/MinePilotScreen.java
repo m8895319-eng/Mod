@@ -1,10 +1,13 @@
 package com.minepilot.gui;
 
+import com.minepilot.command.CommandHandler;
 import com.minepilot.config.MinePilotConfig;
 import com.minepilot.core.AutomationController;
 import com.minepilot.core.SessionStats;
+import com.minepilot.engine.MineEngine;
 import com.minepilot.esp.OreEsp;
 import com.minepilot.input.ModKeyMappings;
+import com.minepilot.logic.CommandParser;
 import com.minepilot.logic.MineMode;
 import com.minepilot.logic.OreKind;
 import com.minepilot.logic.SearchStrategy;
@@ -22,7 +25,7 @@ import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
- * MinePilot 2.5 control center. Immediate-mode hitboxes rebuilt each frame.
+ * MinePilot 3.0 control center. Immediate-mode hitboxes rebuilt each frame.
  */
 public final class MinePilotScreen extends Screen {
 	private enum Tab {
@@ -161,6 +164,49 @@ public final class MinePilotScreen extends Screen {
 			GuiTheme.text(g, font, trim(line, 42), x, ry, GuiTheme.TEXT);
 			ry += 11;
 		}
+
+		ry += 8;
+		GuiTheme.muted(g, font, Texts.t("minepilot.cmd.title") + "  ·  " + Texts.t("minepilot.engine." + MineEngine.state().name()), x, ry);
+		ry += 14;
+		String[] quick = {".help", ".status", ".pause", ".resume", ".stop", ".veinmine"};
+		int qx = x;
+		for (String cmd : quick) {
+			int cw = Math.max(52, font.width(cmd) + 12);
+			boolean hover = GuiTheme.hovered(mx, my, qx, ry, cw, 14);
+			GuiTheme.chip(g, font, qx, ry, cw, 14, cmd, false, hover, GuiTheme.ACCENT);
+			String run = cmd;
+			hits.add(new Hit("cmd-" + cmd, qx, ry, cw, 14, () -> {
+				if (minecraft != null) {
+					CommandHandler.run(minecraft, run);
+				}
+			}));
+			qx += cw + 6;
+		}
+		ry += 18;
+		GuiTheme.muted(g, font, Texts.t("minepilot.cmd.hint"), x, ry);
+		ry += 12;
+		int shown = 0;
+		for (String line : CommandHandler.history()) {
+			if (shown >= 3) {
+				break;
+			}
+			boolean hover = GuiTheme.hovered(mx, my, x, ry, w, 11);
+			GuiTheme.text(g, font, trim(line, 46), x, ry, hover ? GuiTheme.ACCENT : GuiTheme.TEXT);
+			String replay = line;
+			hits.add(new Hit("hist-" + shown, x, ry, w, 11, () -> {
+				if (minecraft != null) {
+					CommandHandler.run(minecraft, replay);
+				}
+			}));
+			ry += 11;
+			shown++;
+		}
+		if (shown == 0) {
+			for (String s : CommandParser.suggest(".")) {
+				GuiTheme.muted(g, font, s, x, ry);
+				ry += 11;
+			}
+		}
 	}
 
 	private void drawUtilities(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
@@ -206,12 +252,13 @@ public final class MinePilotScreen extends Screen {
 			MinePilotConfig.save();
 		});
 		row += 24;
-		GuiTheme.card(g, x, row, w, 72, false);
+		GuiTheme.card(g, x, row, w, 86, false);
 		GuiTheme.muted(g, font, Texts.t("minepilot.util.safety"), x + 8, row + 8);
 		GuiTheme.text(g, font, Texts.t("minepilot.util.solo"), x + 8, row + 22, GuiTheme.TEXT);
 		GuiTheme.muted(g, font, Texts.t("minepilot.util.nopacket"), x + 8, row + 36);
 		GuiTheme.muted(g, font, Texts.t("minepilot.util.known"), x + 8, row + 50);
-		row += 84;
+		GuiTheme.muted(g, font, Texts.t("minepilot.util.path"), x + 8, row + 64);
+		row += 98;
 		GuiTheme.muted(g, font, Texts.t("minepilot.esp.found", OreEsp.count()), x, row);
 		OreEsp.Hit nearest = OreEsp.nearest();
 		if (nearest != null) {
@@ -375,6 +422,21 @@ public final class MinePilotScreen extends Screen {
 		row += 20;
 		sliderRow(g, font, x, row, w, Texts.t("minepilot.miner.scan"), Texts.t("minepilot.miner.scan_val", c.scanIntervalTicks), c.scanIntervalTicks, 4, 40, mx, my, "scan", v -> {
 			c.scanIntervalTicks = v;
+			MinePilotConfig.save();
+		});
+		row += 16;
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.miner.sprint"), c.pathSprint, mx, my, () -> {
+			c.pathSprint = !c.pathSprint;
+			MinePilotConfig.save();
+		});
+		row += 16;
+		sliderRow(g, font, x, row, w, Texts.t("minepilot.miner.path_nodes"), String.valueOf(c.pathMaxNodes), c.pathMaxNodes, 500, 8000, mx, my, "pnodes", v -> {
+			c.pathMaxNodes = v;
+			MinePilotConfig.save();
+		});
+		row += 16;
+		sliderRow(g, font, x, row, w, Texts.t("minepilot.miner.path_ms"), Texts.t("minepilot.miner.path_ms_val", c.pathMaxMs), c.pathMaxMs, 5, 80, mx, my, "pms", v -> {
+			c.pathMaxMs = v;
 			MinePilotConfig.save();
 		});
 		row += 18;

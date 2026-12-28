@@ -4,7 +4,8 @@ public enum SearchStrategy {
 	NEAREST,
 	PRIORITY,
 	VEIN,
-	BALANCED;
+	BALANCED,
+	PATH_COST;
 
 	public static SearchStrategy parse(String raw) {
 		if (raw == null || raw.isBlank()) {

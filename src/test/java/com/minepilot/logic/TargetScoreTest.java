@@ -25,4 +25,11 @@ class TargetScoreTest {
 		double climb = TargetScore.score(SearchStrategy.BALANCED, 4, 6.0, 8);
 		assertTrue(flat > climb);
 	}
+
+	@Test
+	void pathCostPrefersShorterWalk() {
+		double shortWalk = TargetScore.score(SearchStrategy.PATH_COST, 2, 4.0, 1);
+		double longWalk = TargetScore.score(SearchStrategy.PATH_COST, 5, 18.0, 1);
+		assertTrue(shortWalk > longWalk);
+	}
 }

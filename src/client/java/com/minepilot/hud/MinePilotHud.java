@@ -3,6 +3,7 @@ package com.minepilot.hud;
 import com.minepilot.config.MinePilotConfig;
 import com.minepilot.core.AutomationController;
 import com.minepilot.core.SessionStats;
+import com.minepilot.engine.MineEngine;
 import com.minepilot.esp.OreEsp;
 import com.minepilot.gui.GuiTheme;
 import com.minepilot.gui.Texts;
@@ -34,7 +35,7 @@ public final class MinePilotHud {
 		boolean minerOn = config.oreMinerEnabled;
 		boolean clickerOn = config.autoClickerEnabled;
 		boolean espOn = config.espEnabled;
-		boolean active = minerOn || clickerOn || espOn;
+		boolean active = minerOn || clickerOn || espOn || MineEngine.job() != MineEngine.Job.NONE;
 		if (!active && !AutomationController.paused) {
 			return;
 		}

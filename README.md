@@ -1,6 +1,6 @@
-# MinePilot 2.5.1 — Underground Cheat Edition
+# MinePilot 3.0.0-RC1 — Autonomous Mining Engine
 
-Клиентский мод Fabric для **Minecraft 26.3**. Весь интерфейс на русском: ESP руд, добыча, смена инструмента, автокликер.
+Клиентский мод Fabric для **Minecraft 26.3**. Весь интерфейс на русском: автономный движок добычи (A*), ESP руд, добыча, смена инструмента, автокликер.
 
 English: UI is Russian-only. Install the jar below. Single-player only.
 
@@ -17,13 +17,14 @@ English: UI is Russian-only. Install the jar below. Single-player only.
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.3.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.3 into `.minecraft/mods`.
-3. Download [`minepilot-2.5.1.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.5.1.jar) into the same `mods` folder. Ignore `-sources.jar`.
+3. Download [`minepilot-3.0.0-RC1.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-3.0.0-RC1.jar) into the same `mods` folder. Ignore `-sources.jar`. The RC1 jar appears after CI finishes.
 4. Launch the **Fabric** profile.
 
 The mod is **client-only**. No telemetry, no packet disguises, no anti-cheat bypass, no teleport. ESP shows only blocks the client already knows.
 
 Previous jars remain:
 
+- [`minepilot-2.5.1.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.5.1.jar)
 - [`minepilot-2.5.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.5.0.jar)
 - [`minepilot-2.2.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.2.jar)
 - [`minepilot-2.1.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.1.jar)
@@ -37,8 +38,8 @@ Previous jars remain:
 ./gradlew build
 ```
 
-Output: `build/libs/minepilot-2.5.1.jar`  
-Tests: `com.minepilot.logic` (ore matching, scores, filler/hazard, tools, ESP limits, pathing, HUD, profiles).
+Output: `build/libs/minepilot-3.0.0-RC1.jar`  
+Tests: `com.minepilot.logic` (parser, FSM, watchdog, A* map cases, scores, filler/hazard, tools, ESP, HUD, profiles).
 
 ## Default keys
 
@@ -55,6 +56,23 @@ Rebind in **Options → Controls → MinePilot**.
 
 ## Features
 
+### Autonomous engine (3.0)
+
+Explicit FSM: `IDLE → SEARCHING → PLANNING → NAVIGATING → MINING → COLLECTING → REPLANNING` plus `PAUSED` / `ERROR` / `COMPLETED`.
+
+- Bounded A* (node cap, time cap, length cap) on a world snapshot. Search runs on thread `minepilot-path`, not the game tick.
+- Walk / sprint / 1-block jump. Lava and 2-block drops are not standable.
+- Target strategy **Path cost** (`PATH_COST`) prefers a cheaper walk over a higher-priority ore that is far away.
+- Watchdog: stall, replan storm, plan timeout, identical-path loop.
+
+### Commands
+
+Type in chat (leading `.`). The line is **not sent to the server**.
+
+`.goto x y z`  `.mine diamond_ore`  `.mine all`  `.veinmine`  `.stop`  `.pause`  `.resume`  `.status`  `.settings`  `.profile diamonds`  `.help`
+
+Dashboard chips + clickable history. See [docs/LIMITS-3.0.md](docs/LIMITS-3.0.md).
+
 ### Ore ESP (`O`)
 
 Outlines, tracers, finder highlight, distance/labels, category colors, compact HUD list. Cached scan in a limited radius. Unloaded / unknown blocks are not invented.
@@ -63,7 +81,7 @@ Outlines, tracers, finder highlight, distance/labels, category colors, compact H
 
 Walks existing ground, jumps 1-block steps, mines **only the selected ore** (and ordinary stone/dirt in the way), then picks up **that** ore’s drops. Skips lava, void drops, and filler next to lava. If a path fails it **self-checks** and tries sidestep, jump, tunnel, another tool, a wider scan, or another target.
 
-- Search strategies: Nearest, Priority, Vein, Balanced.
+- Search strategies: Nearest, Priority, Vein, Balanced, Path cost.
 - Mine modes: Single block, Vein, Continuous.
 - Per-ore enable + priority 1–5.
 - Radius 8–32, configurable scan interval.
@@ -90,8 +108,13 @@ Settings live in `config/minepilot.json` (atomic replace).
 | Package | Role |
 | --- | --- |
 | `com.minepilot` | Mod id / logger |
-| `logic` | Pure scoring & matching (unit-tested) |
-| `client` | Fabric client entry |
+| `logic` / `logic.path` | Pure FSM, parser, A*, scores (unit-tested) |
+| `client` | Fabric client entry + chat intercept |
+| `engine` | Job FSM, off-thread plan, tick actuation |
+| `path` | World snapshot + planner thread |
+| `nav` | Follow planned waypoints |
+| `command` | `.goto` / `.mine` handler + history |
+| `safety` | Death / lava / hunger gate |
 | `config` | JSON load/save / profiles |
 | `input` | Key mappings |
 | `esp` | Ore scan cache + world overlay |
@@ -102,8 +125,8 @@ Settings live in `config/minepilot.json` (atomic replace).
 
 ## What was tested
 
-- `./gradlew build` on GitHub Actions (JDK 25), including JUnit for `logic`.
-- Static review of tick/release paths (death, GUI, leave world, dimension string change, full inventory).
+- Map tests for A* (line, wall, stairs, budget, ore-stand, no-path), parser, FSM, watchdog.
+- `./gradlew build` on GitHub Actions (JDK 25) is the compile proof.
 - **Minecraft itself was not launched in this environment** (no game runtime / no local JDK 25). In-world feel still needs a play session on 26.3.
 
 ## License

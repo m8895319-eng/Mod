@@ -2,10 +2,12 @@ package com.minepilot.core;
 
 import com.minepilot.autoclicker.AutoClicker;
 import com.minepilot.config.MinePilotConfig;
+import com.minepilot.engine.MineEngine;
 import com.minepilot.esp.OreEsp;
 import com.minepilot.gui.MinePilotScreen;
 import com.minepilot.input.ModKeyMappings;
 import com.minepilot.oreminer.OreMiner;
+import com.minepilot.safety.SafetyEngine;
 import com.minepilot.toolmanager.ToolManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -39,6 +41,8 @@ public final class AutomationController {
 			SessionStats.reset();
 			OreMiner.reset();
 			OreEsp.reset();
+			MineEngine.reset();
+			SafetyEngine.reset();
 			paused = false;
 			lastDimension = dimensionId(mc);
 		}
@@ -53,6 +57,7 @@ public final class AutomationController {
 			OreMiner.release(mc);
 			OreMiner.reset();
 			OreEsp.reset();
+			MineEngine.reset();
 			AutoClicker.release(mc);
 			notify(mc, "minepilot.notify.dimension");
 		}
@@ -64,6 +69,7 @@ public final class AutomationController {
 			OreMiner.release(mc);
 			AutoClicker.release(mc);
 			OreEsp.reset();
+			MineEngine.reset();
 			return;
 		}
 
@@ -74,15 +80,22 @@ public final class AutomationController {
 		if (!run) {
 			OreMiner.tick(mc, false);
 			AutoClicker.tick(mc, false);
+			if (paused) {
+				MineEngine.pause();
+			}
 			return;
 		}
 
 		boolean minerOn = MinePilotConfig.INSTANCE.oreMinerEnabled;
 		boolean clickerOn = MinePilotConfig.INSTANCE.autoClickerEnabled;
 
-		if (minerOn) {
+		MineEngine.tick(mc, minerOn);
+
+		boolean gotoDrive = MineEngine.job() == MineEngine.Job.GOTO && MineEngine.driving();
+
+		if (minerOn && !gotoDrive) {
 			OreMiner.tick(mc, true);
-		} else {
+		} else if (!gotoDrive) {
 			OreMiner.tick(mc, false);
 		}
 
@@ -110,17 +123,21 @@ public final class AutomationController {
 		if (on) {
 			OreMiner.reset();
 			paused = false;
+			MineEngine.beginMine();
 		} else {
 			OreMiner.release(mc);
+			MineEngine.cancel(mc);
 		}
 		MinePilotConfig.save();
 	}
 
 	public static void startAll(Minecraft mc) {
 		paused = false;
+		MineEngine.resume();
 		if (!MinePilotConfig.INSTANCE.oreMinerEnabled && !MinePilotConfig.INSTANCE.autoClickerEnabled) {
 			MinePilotConfig.INSTANCE.oreMinerEnabled = true;
 			OreMiner.reset();
+			MineEngine.beginMine();
 			MinePilotConfig.save();
 		}
 		notify(mc, "minepilot.notify.resumed");
@@ -131,14 +148,24 @@ public final class AutomationController {
 	}
 
 	public static boolean anyEnabled() {
-		return MinePilotConfig.INSTANCE.oreMinerEnabled || MinePilotConfig.INSTANCE.autoClickerEnabled;
+		return MinePilotConfig.INSTANCE.oreMinerEnabled
+			|| MinePilotConfig.INSTANCE.autoClickerEnabled
+			|| MineEngine.job() != MineEngine.Job.NONE;
 	}
 
 	public static void pauseFor(Minecraft mc, String key) {
 		paused = true;
 		OreMiner.release(mc);
 		AutoClicker.release(mc);
+		MineEngine.pause();
 		notify(mc, key);
+	}
+
+	public static void notifyRaw(Minecraft mc, String text) {
+		SessionStats.lastNotice = text;
+		if (mc.player != null) {
+			mc.gui.hud.setOverlayMessage(Component.literal(text), false);
+		}
 	}
 
 	public static void onLeaveWorld(Minecraft mc) {
@@ -147,6 +174,7 @@ public final class AutomationController {
 		AutoClicker.release(mc);
 		OreMiner.reset();
 		OreEsp.reset();
+		MineEngine.reset();
 		lastDimension = null;
 		SessionStats.lastNotice = Component.translatable("minepilot.notify.world").getString();
 		SessionStats.reset();
@@ -160,6 +188,7 @@ public final class AutomationController {
 		OreMiner.release(mc);
 		AutoClicker.release(mc);
 		OreMiner.reset();
+		MineEngine.cancel(mc);
 		notify(mc, key);
 	}
 
@@ -191,8 +220,10 @@ public final class AutomationController {
 			if (paused) {
 				OreMiner.release(mc);
 				AutoClicker.release(mc);
+				MineEngine.pause();
 				notify(mc, "minepilot.notify.paused");
 			} else {
+				MineEngine.resume();
 				notify(mc, "minepilot.notify.resumed");
 			}
 		}
@@ -239,15 +270,24 @@ public final class AutomationController {
 	}
 
 	public static String minerStatus() {
+		if (paused) {
+			return Component.translatable("minepilot.status.paused").getString();
+		}
+		if (MineEngine.job() == MineEngine.Job.GOTO) {
+			return Component.translatable(MineEngine.stateKey()).getString();
+		}
 		if (!MinePilotConfig.INSTANCE.oreMinerEnabled) {
 			return Component.translatable("minepilot.status.off").getString();
 		}
-		return paused ? Component.translatable("minepilot.status.paused").getString() : OreMiner.modeLabel();
+		return Component.translatable(MineEngine.stateKey()).getString() + " · " + OreMiner.modeLabel();
 	}
 
 	public static String activeMode() {
 		if (paused) {
 			return Component.translatable("minepilot.status.paused").getString();
+		}
+		if (MineEngine.job() == MineEngine.Job.GOTO) {
+			return Component.translatable("minepilot.dash.goto").getString();
 		}
 		if (MinePilotConfig.INSTANCE.oreMinerEnabled) {
 			return Component.translatable("minepilot.dash.miner").getString();

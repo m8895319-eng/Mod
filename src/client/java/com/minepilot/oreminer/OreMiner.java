@@ -11,6 +11,7 @@ import com.minepilot.logic.QuotaRules;
 import com.minepilot.logic.SearchStrategy;
 import com.minepilot.logic.SelfCheckRules;
 import com.minepilot.logic.TargetScore;
+import com.minepilot.nav.PathFollower;
 import com.minepilot.toolmanager.ToolManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -202,7 +203,15 @@ public final class OreMiner {
 
 		boolean sideFirst = config.selfCheck && plan == SelfCheckRules.Plan.SIDESTEP;
 		boolean forceJump = config.selfCheck && plan == SelfCheckRules.Plan.JUMP;
-		if (walkToward(mc, player, level, target, true, sideFirst, forceJump)) {
+		BlockPos walkAim = target;
+		if (PathFollower.active()) {
+			PathFollower.advanceIfNear(player.getX(), player.getY(), player.getZ());
+			BlockPos wp = PathFollower.currentBlock();
+			if (wp != null) {
+				walkAim = wp;
+			}
+		}
+		if (walkToward(mc, player, level, walkAim, true, sideFirst, forceJump)) {
 			stopAttack(mc);
 			if (noMoveTicks < 8) {
 				stuckTicks = 0;
@@ -328,6 +337,20 @@ public final class OreMiner {
 
 	public static BlockPos currentTarget() {
 		return target;
+	}
+
+	public static boolean collecting() {
+		return collecting;
+	}
+
+	public static void navigateTo(Minecraft mc, BlockPos aim, boolean sprint) {
+		LocalPlayer player = mc.player;
+		if (player == null || mc.level == null || aim == null) {
+			return;
+		}
+		if (walkToward(mc, player, mc.level, aim, true, false, false) && sprint) {
+			mc.options.keySprint.setDown(true);
+		}
 	}
 
 	private static boolean inventoryFull(LocalPlayer player) {
@@ -658,7 +681,7 @@ public final class OreMiner {
 				}
 				mc.options.keyUp.setDown(false);
 				mc.options.keyJump.setDown(true);
-				mc.options.keySprint.setDown(false);
+				mc.options.keySprint.setDown(PathFollower.wantSprint() && MinePilotConfig.INSTANCE.pathSprint);
 				owningMove = true;
 				jumping = true;
 				return true;
@@ -681,7 +704,7 @@ public final class OreMiner {
 		}
 		mc.options.keyUp.setDown(true);
 		mc.options.keyJump.setDown(needJump);
-		mc.options.keySprint.setDown(false);
+		mc.options.keySprint.setDown(PathFollower.wantSprint() && MinePilotConfig.INSTANCE.pathSprint);
 		owningMove = true;
 		jumping = needJump;
 		return true;

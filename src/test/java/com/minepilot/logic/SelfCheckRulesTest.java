@@ -34,7 +34,8 @@ class SelfCheckRulesTest {
 		assertEquals(SearchStrategy.BALANCED, SelfCheckRules.nextStrategy(SearchStrategy.NEAREST));
 		assertEquals(SearchStrategy.PRIORITY, SelfCheckRules.nextStrategy(SearchStrategy.BALANCED));
 		assertEquals(SearchStrategy.VEIN, SelfCheckRules.nextStrategy(SearchStrategy.PRIORITY));
-		assertEquals(SearchStrategy.NEAREST, SelfCheckRules.nextStrategy(SearchStrategy.VEIN));
+		assertEquals(SearchStrategy.PATH_COST, SelfCheckRules.nextStrategy(SearchStrategy.VEIN));
+		assertEquals(SearchStrategy.NEAREST, SelfCheckRules.nextStrategy(SearchStrategy.PATH_COST));
 		assertEquals(32, SelfCheckRules.widenRadius(24, 32));
 		assertEquals(32, SelfCheckRules.widenRadius(32, 32));
 		assertEquals(60, SelfCheckRules.failCooldown(0));

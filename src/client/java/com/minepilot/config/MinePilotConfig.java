@@ -46,6 +46,9 @@ public final class MinePilotConfig {
 	public boolean selfCheck = true;
 	public String searchStrategy = SearchStrategy.BALANCED.name();
 	public String mineMode = MineMode.VEIN.name();
+	public int pathMaxNodes = 4000;
+	public int pathMaxMs = 40;
+	public boolean pathSprint = true;
 
 	public boolean espEnabled = false;
 	public boolean espOutlines = true;
@@ -403,6 +406,8 @@ public final class MinePilotConfig {
 		hudCorner = ConfigRules.normalizeHudCorner(hudCorner);
 		searchStrategy = strategy().name();
 		mineMode = mode().name();
+		pathMaxNodes = ConfigRules.clamp(pathMaxNodes, 500, 8000);
+		pathMaxMs = ConfigRules.clamp(pathMaxMs, 5, 80);
 		activeProfile = ProfileRules.normalize(activeProfile);
 		espRadius = EspRules.radius(espRadius);
 		espOpacity = EspRules.opacity(espOpacity);

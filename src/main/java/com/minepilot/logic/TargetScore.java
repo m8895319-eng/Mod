@@ -16,6 +16,7 @@ public final class TargetScore {
 			case PRIORITY -> p * 1000.0 - dist * 4.0 - rise * 6.0;
 			case VEIN -> p * 20.0 - dist * 5.0 - rise * 8.0;
 			case BALANCED -> p * 40.0 - dist * 3.0 - rise * 8.0;
+			case PATH_COST -> -dist * 20.0 - rise * 15.0 + p * 2.0;
 		};
 	}
 

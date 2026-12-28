@@ -54,7 +54,8 @@ public final class SelfCheckRules {
 			case NEAREST -> SearchStrategy.BALANCED;
 			case BALANCED -> SearchStrategy.PRIORITY;
 			case PRIORITY -> SearchStrategy.VEIN;
-			case VEIN -> SearchStrategy.NEAREST;
+			case VEIN -> SearchStrategy.PATH_COST;
+			case PATH_COST -> SearchStrategy.NEAREST;
 		};
 	}
 
