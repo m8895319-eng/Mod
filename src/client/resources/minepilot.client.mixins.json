@@ -4,9 +4,10 @@
 	"package": "com.minepilot.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
-		"BlockStateBaseMixin"
+		"BlockStateBaseMixin",
+		"BlockBehaviourMixin"
 	],
 	"injectors": {
-		"defaultRequire": 1
+		"defaultRequire": 0
 	}
 }

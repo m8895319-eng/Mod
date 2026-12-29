@@ -11,14 +11,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(BlockBehaviour.BlockStateBase.class)
 public abstract class BlockStateBaseMixin {
-	@Inject(method = "getRenderShape", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "getRenderShape", at = @At("HEAD"), cancellable = true, require = 0)
 	private void minepilot$xrayShape(CallbackInfoReturnable<RenderShape> cir) {
 		if (Xray.hide((BlockState) (Object) this)) {
 			cir.setReturnValue(RenderShape.INVISIBLE);
 		}
 	}
 
-	@Inject(method = "canOcclude", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "canOcclude", at = @At("HEAD"), cancellable = true, require = 0)
 	private void minepilot$xrayOcclude(CallbackInfoReturnable<Boolean> cir) {
 		if (Xray.hide((BlockState) (Object) this)) {
 			cir.setReturnValue(false);
