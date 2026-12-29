@@ -44,7 +44,7 @@ public final class CommandParser {
 		System.arraycopy(parts, 1, args, 0, args.length);
 		return switch (name) {
 			case "goto" -> parseGoto(name, args);
-			case "stop", "pause", "resume", "cancel", "status", "help", "settings", "veinmine", "xray" ->
+			case "stop", "pause", "resume", "cancel", "status", "help", "settings", "veinmine", "xray", "tour", "wp", "waypoint" ->
 				new Parsed(name, args, null);
 			case "mine" -> parseMine(args);
 			case "profile" -> args.length == 0
@@ -56,15 +56,31 @@ public final class CommandParser {
 	}
 
 	private static Parsed parseGoto(String name, String[] args) {
-		if (args.length != 3) {
+		if (args.length == 0) {
 			return new Parsed(name, args, "goto_args");
 		}
+		boolean allInts = true;
 		for (String a : args) {
 			if (!isInt(a)) {
-				return new Parsed(name, args, "goto_args");
+				allInts = false;
+				break;
 			}
 		}
+		if (allInts && args.length != 3) {
+			return new Parsed(name, args, "goto_args");
+		}
 		return new Parsed(name, args, null);
+	}
+
+	public static boolean coords(String[] args) {
+		return args != null && args.length == 3 && isInt(args[0]) && isInt(args[1]) && isInt(args[2]);
+	}
+
+	public static String joinArgs(String[] args) {
+		if (args == null || args.length == 0) {
+			return "";
+		}
+		return String.join(" ", args);
 	}
 
 	private static Parsed parseMine(String[] args) {
@@ -107,7 +123,8 @@ public final class CommandParser {
 		p = p.toLowerCase(Locale.ROOT);
 		String[] cmds = {
 			"goto", "stop", "pause", "resume", "cancel",
-			"mine", "veinmine", "status", "help", "settings", "profile", "xray"
+			"mine", "veinmine", "status", "help", "settings", "profile", "xray",
+			"tour", "wp"
 		};
 		List<String> out = new ArrayList<>();
 		for (String c : cmds) {

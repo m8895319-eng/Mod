@@ -1,6 +1,6 @@
-# MinePilot 3.1.0 — Autonomous Mining Engine
+# MinePilot 3.2.0 — Autonomous Mining Engine
 
-Клиентский мод Fabric для **Minecraft 26.3**. Весь интерфейс на русском: X-ray (камень скрыт, руды видны), автономный движок добычи без лагов, ESP руд, смена инструмента, автокликер.
+Клиентский мод Fabric для **Minecraft 26.3**. Весь интерфейс на русском: метки Xaero's Minimap, X-ray, автономный движок добычи без лагов, ESP руд, смена инструмента, автокликер.
 
 English: UI is Russian-only. Install the jar below. Single-player only.
 
@@ -17,13 +17,14 @@ English: UI is Russian-only. Install the jar below. Single-player only.
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.3.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.3 into `.minecraft/mods`.
-3. Download [`minepilot-3.1.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-3.1.0.jar) into the same `mods` folder. Ignore `-sources.jar`. The 3.1 jar appears after CI finishes.
+3. Download [`minepilot-3.2.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-3.2.0.jar) into the same `mods` folder. Ignore `-sources.jar`. The 3.2 jar appears after CI finishes. Optional: [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) for waypoint travel.
 4. Launch the **Fabric** profile.
 
 The mod is **client-only**. No telemetry, no packet disguises, no anti-cheat bypass, no teleport. ESP/X-ray show only blocks the client already knows.
 
 Previous jars remain:
 
+- [`minepilot-3.1.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-3.1.0.jar)
 - [`minepilot-3.0.0-RC1.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-3.0.0-RC1.jar)
 - [`minepilot-2.5.1.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.5.1.jar)
 - [`minepilot-2.5.0.jar`](https://github.com/m8895319-eng/Mod/raw/arena/6649a1be-mod/dist/minepilot-2.5.0.jar)
@@ -39,8 +40,8 @@ Previous jars remain:
 ./gradlew build
 ```
 
-Output: `build/libs/minepilot-3.1.0.jar`  
-Tests: `com.minepilot.logic` (parser, FSM, watchdog, A* map cases, scores, filler/hazard, tools, ESP, X-ray, HUD, profiles).
+Output: `build/libs/minepilot-3.2.0.jar`  
+Tests: `com.minepilot.logic` (parser, FSM, watchdog, A* map cases, Xaero waypoints, scores, filler/hazard, tools, ESP, X-ray, HUD, profiles).
 
 ## Default keys
 
@@ -57,6 +58,17 @@ Rebind in **Options → Controls → MinePilot**.
 | `H` | Toggle HUD |
 
 ## Features
+
+### Xaero waypoints (3.2)
+
+Reads Xaero's Minimap files (`xaero/minimap`, older `XaeroWaypoints`). No Xaero API, no teleport.
+
+- `.goto Home` — walk to a named marker
+- `.wp` — list markers in this dimension
+- `.tour` — visit enabled markers nearest-first
+- Tab **Метки Xaero**: click a row to go, **Тур по меткам** for the route
+
+Travel: A* on loaded chunks (walk ground, tunnel filler if cheaper), then sprint heading while the next snapshot loads. Deathpoints are skipped unless `.tour all`.
 
 ### X-ray (`X`)
 
@@ -79,9 +91,9 @@ Explicit FSM: `IDLE → SEARCHING → PLANNING → NAVIGATING → MINING → COL
 
 Type in chat (leading `.`). The line is **not sent to the server**.
 
-`.goto x y z`  `.mine diamond_ore`  `.mine all`  `.veinmine`  `.xray`  `.stop`  `.pause`  `.resume`  `.status`  `.settings`  `.profile diamonds`  `.help`
+`.goto x y z`  `.goto Home`  `.wp`  `.tour`  `.mine diamond_ore`  `.mine all`  `.veinmine`  `.xray`  `.stop`  `.pause`  `.resume`  `.status`  `.settings`  `.profile diamonds`  `.help`
 
-Dashboard chips + clickable history. See [docs/LIMITS-3.1.md](docs/LIMITS-3.1.md).
+Dashboard chips + clickable history. See [docs/LIMITS-3.2.md](docs/LIMITS-3.2.md).
 
 ### Ore ESP (`O`)
 
@@ -123,7 +135,8 @@ Settings live in `config/minepilot.json` (atomic replace).
 | `engine` | Job FSM, off-thread plan, tick actuation |
 | `path` | World snapshot + planner thread |
 | `nav` | Follow planned waypoints |
-| `command` | `.goto` / `.mine` / `.xray` handler + history |
+| `command` | `.goto` / `.mine` / `.xray` / `.wp` / `.tour` handler + history |
+| `xaero` | Read Xaero minimap waypoint files |
 | `safety` | Death / lava gate |
 | `xray` | Hide filler meshes, reload chunks |
 | `config` | JSON load/save / profiles |
@@ -136,7 +149,7 @@ Settings live in `config/minepilot.json` (atomic replace).
 
 ## What was tested
 
-- Map tests for A* (line, wall, stairs, budget, ore-stand, no-path), parser, FSM, watchdog, X-ray hide rules, shell scan.
+- Map tests for A* (line, wall, stairs, budget, ore-stand, no-path, far-goal clamp), parser, FSM, watchdog, Xaero waypoint files, X-ray hide rules, shell scan.
 - `./gradlew build` on GitHub Actions (JDK 25) is the compile proof.
 - **Minecraft itself was not launched in this environment** (no game runtime / no local JDK 25). In-world feel still needs a play session on 26.3.
 

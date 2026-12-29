@@ -3,7 +3,7 @@
 	"id": "minepilot",
 	"version": "${version}",
 	"name": "MinePilot",
-	"description": "MinePilot 3.1.0 — X-ray, автономная добыча без лагов, A* и команды .goto/.mine/.xray. Только одиночная игра.",
+	"description": "MinePilot 3.2.0 — метки Xaero, X-ray, автономная добыча. Только одиночная игра.",
 	"authors": [
 		"MinePilot"
 	],
@@ -29,5 +29,8 @@
 		"minecraft": "~26.3",
 		"java": ">=25",
 		"fabric-api": "*"
+	},
+	"suggests": {
+		"xaerominimap": "*"
 	}
 }

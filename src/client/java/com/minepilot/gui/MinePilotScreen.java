@@ -11,8 +11,10 @@ import com.minepilot.logic.CommandParser;
 import com.minepilot.logic.MineMode;
 import com.minepilot.logic.OreKind;
 import com.minepilot.logic.SearchStrategy;
+import com.minepilot.logic.XaeroWaypoint;
 import com.minepilot.oreminer.OreMiner;
 import com.minepilot.toolmanager.ToolManager;
+import com.minepilot.xaero.XaeroWaypoints;
 import com.minepilot.xray.Xray;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -32,6 +34,7 @@ public final class MinePilotScreen extends Screen {
 	private enum Tab {
 		DASHBOARD,
 		UTILITIES,
+		WAYPOINTS,
 		ESP,
 		MINER,
 		CLICKER,
@@ -61,7 +64,7 @@ public final class MinePilotScreen extends Screen {
 	@Override
 	protected void init() {
 		pw = Math.min(620, Math.max(460, width - 16));
-		ph = Math.min(372, Math.max(268, height - 12));
+		ph = Math.min(392, Math.max(300, height - 12));
 		px = (width - pw) / 2;
 		py = (height - ph) / 2;
 	}
@@ -124,6 +127,7 @@ public final class MinePilotScreen extends Screen {
 		switch (tab) {
 			case DASHBOARD -> drawDashboard(g, font, cx, cy, cw, mouseX, mouseY);
 			case UTILITIES -> drawUtilities(g, font, cx, cy, cw, mouseX, mouseY);
+			case WAYPOINTS -> drawWaypoints(g, font, cx, cy, cw, mouseX, mouseY);
 			case ESP -> drawEsp(g, font, cx, cy, cw, mouseX, mouseY);
 			case MINER -> drawMiner(g, font, cx, cy, cw, mouseX, mouseY);
 			case TOOLS -> drawTools(g, font, cx, cy, cw, mouseX, mouseY);
@@ -272,6 +276,50 @@ public final class MinePilotScreen extends Screen {
 		if (nearest != null) {
 			String name = Texts.t(nearest.kind.translationKey());
 			GuiTheme.text(g, font, Texts.t("minepilot.util.nearest", name, Texts.t("minepilot.hud.dist", Math.round(nearest.dist * 10.0) / 10.0)), x, row + 14, GuiTheme.ACCENT);
+		}
+	}
+
+	private void drawWaypoints(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my) {
+		Minecraft mc = minecraft;
+		List<XaeroWaypoint> all = XaeroWaypoints.load(mc, false, false);
+		GuiTheme.text(g, font, Texts.t("minepilot.wp.title"), x, y, GuiTheme.TEXT);
+		GuiTheme.muted(g, font, Texts.t("minepilot.wp.subtitle", all.size()), x, y + 12);
+
+		int row = y + 30;
+		GuiTheme.chip(g, font, x, row, 120, 16, Texts.t("minepilot.wp.tour"), false, GuiTheme.hovered(mx, my, x, row, 120, 16), GuiTheme.ACCENT);
+		hits.add(new Hit("wp-tour", x, row, 120, 16, () -> {
+			if (mc != null) {
+				CommandHandler.run(mc, ".tour");
+			}
+		}));
+		GuiTheme.chip(g, font, x + 128, row, 90, 16, Texts.t("minepilot.wp.refresh"), false, GuiTheme.hovered(mx, my, x + 128, row, 90, 16), GuiTheme.OK);
+		hits.add(new Hit("wp-refresh", x + 128, row, 90, 16, () -> {
+		}));
+		row += 22;
+		if (all.isEmpty()) {
+			GuiTheme.muted(g, font, Texts.t(XaeroWaypoints.filesPresent() ? "minepilot.wp.empty" : "minepilot.wp.missing"), x, row);
+			return;
+		}
+		int px = (mc != null && mc.player != null) ? mc.player.blockPosition().getX() : 0;
+		int py = (mc != null && mc.player != null) ? mc.player.blockPosition().getY() : 64;
+		int pz = (mc != null && mc.player != null) ? mc.player.blockPosition().getZ() : 0;
+		int shown = 0;
+		for (XaeroWaypoint wp : all) {
+			if (shown >= 12) {
+				break;
+			}
+			double dist = Math.sqrt(wp.distSq(px, py, pz));
+			String line = wp.name + "  " + Texts.t("minepilot.hud.dist", Math.round(dist));
+			boolean hover = GuiTheme.hovered(mx, my, x, row, w, 16);
+			GuiTheme.text(g, font, trim(line, 42), x, row + 3, hover ? GuiTheme.ACCENT : GuiTheme.TEXT);
+			XaeroWaypoint chosen = wp;
+			hits.add(new Hit("wp-" + shown, x, row, w, 16, () -> {
+				if (mc != null) {
+					CommandHandler.run(mc, ".goto " + chosen.name);
+				}
+			}));
+			row += 16;
+			shown++;
 		}
 	}
 

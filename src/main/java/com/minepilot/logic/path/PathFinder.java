@@ -123,6 +123,23 @@ public final class PathFinder {
 		open.add(new Node(nx, ny, nz, nid, ng, ng + h));
 	}
 
+	/**
+	 * If the real goal is outside the snapshot, aim at the in-grid cell
+	 * closest to it so A* still walks the right way.
+	 */
+	public static PathPos clampGoal(PathGrid grid, PathPos goal) {
+		if (grid == null || goal == null) {
+			return goal;
+		}
+		if (grid.inBounds(goal.x, goal.y, goal.z)) {
+			return goal;
+		}
+		int x = Math.max(grid.ox, Math.min(grid.ox + grid.sx - 1, goal.x));
+		int y = Math.max(grid.oy, Math.min(grid.oy + grid.sy - 1, goal.y));
+		int z = Math.max(grid.oz, Math.min(grid.oz + grid.sz - 1, goal.z));
+		return new PathPos(x, y, z);
+	}
+
 	private static Set<Integer> standGoals(PathGrid grid, PathPos goal) {
 		Set<Integer> out = new HashSet<>();
 		byte at = grid.get(goal.x, goal.y, goal.z);

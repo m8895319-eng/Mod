@@ -4,6 +4,7 @@ import com.minepilot.config.MinePilotConfig;
 import com.minepilot.logic.EngineRules;
 import com.minepilot.logic.EngineState;
 import com.minepilot.logic.WatchdogRules;
+import com.minepilot.logic.path.PathFinder;
 import com.minepilot.logic.path.PathLimits;
 import com.minepilot.logic.path.PathPos;
 import com.minepilot.logic.path.PathResult;
@@ -15,6 +16,9 @@ import com.minepilot.safety.SafetyEngine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+
+import java.util.ArrayDeque;
+import java.util.List;
 
 /**
  * Autonomous job + state machine. Pathfinding is off-thread; actuation stays on tick.
@@ -40,6 +44,9 @@ public final class MineEngine {
 	private static long lastPathSig;
 	private static BlockPos lastFeet;
 	private static BlockPos skipPathFor;
+	private static final ArrayDeque<BlockPos> tour = new ArrayDeque<>();
+	private static int headingTicks;
+	private static String gotoLabel = "";
 
 	private MineEngine() {
 	}
@@ -130,13 +137,22 @@ public final class MineEngine {
 			}
 			return;
 		}
-		if (PathFollower.finished() || near(player, gotoTarget, 1.6)) {
+		if (near(player, gotoTarget, 1.6)) {
 			PathFollower.clear();
 			OreMiner.release(mc);
+			if (advanceTour(mc)) {
+				return;
+			}
 			command = "";
 			setState(EngineState.COMPLETED);
 			job = Job.NONE;
 			return;
+		}
+		if (PathFollower.finished()) {
+			PathFollower.clear();
+			plannedFor = null;
+			skipPathFor = gotoTarget.immutable();
+			headingTicks = 0;
 		}
 		if (PathFollower.active()) {
 			setState(EngineState.NAVIGATING);
@@ -144,6 +160,15 @@ public final class MineEngine {
 			BlockPos step = PathFollower.currentBlock();
 			if (step != null) {
 				OreMiner.navigateTo(mc, step, PathFollower.wantSprint() && MinePilotConfig.INSTANCE.pathSprint);
+			}
+		} else if (skipPathFor != null && skipPathFor.equals(gotoTarget)) {
+			headingTicks++;
+			OreMiner.navigateTo(mc, gotoTarget, MinePilotConfig.INSTANCE.pathSprint);
+			setState(EngineState.NAVIGATING);
+			if (headingTicks >= 40) {
+				skipPathFor = null;
+				plannedFor = null;
+				headingTicks = 0;
 			}
 		} else {
 			replan(mc, player, gotoTarget);
@@ -168,7 +193,8 @@ public final class MineEngine {
 		int r = Math.min(12, Math.max(8, c.searchRadius));
 		var grid = WorldScanner.capture(mc.level, player.blockPosition(), r, 6, 6);
 		PathPos start = new PathPos(player.blockPosition().getX(), player.blockPosition().getY(), player.blockPosition().getZ());
-		PathPos goal = new PathPos(target.getX(), target.getY(), target.getZ());
+		PathPos raw = new PathPos(target.getX(), target.getY(), target.getZ());
+		PathPos goal = PathFinder.clampGoal(grid, raw);
 		PathPlanner.request(grid, start, goal, new PathLimits(c.pathMaxNodes, c.pathMaxMs, 256));
 		plannedFor = target.immutable();
 		planTicks = 0;
@@ -194,13 +220,9 @@ public final class MineEngine {
 			setState(EngineState.MINING);
 		} else {
 			PathFollower.clear();
-			replanCount++;
-			if (WatchdogRules.replanStorm(replanCount, WatchdogRules.defaultReplanLimit())) {
-				fail(result.reason);
-			} else {
-				setState(EngineState.REPLANNING);
-				plannedFor = null;
-			}
+			skipPathFor = target.immutable();
+			headingTicks = 0;
+			setState(EngineState.NAVIGATING);
 		}
 	}
 
@@ -227,10 +249,15 @@ public final class MineEngine {
 		}
 		if (WatchdogRules.stalled(noProgress, WatchdogRules.defaultStallTicks())) {
 			noProgress = 0;
-			replanCount++;
 			plannedFor = null;
+			skipPathFor = null;
 			PathFollower.clear();
 			PathPlanner.cancel();
+			if (job == Job.GOTO) {
+				setState(EngineState.REPLANNING);
+				return;
+			}
+			replanCount++;
 			if (WatchdogRules.replanStorm(replanCount, WatchdogRules.defaultReplanLimit())) {
 				fail("stuck");
 			} else {
@@ -252,15 +279,49 @@ public final class MineEngine {
 	}
 
 	public static void beginGoto(int x, int y, int z) {
+		beginGoto(x, y, z, "goto " + x + " " + y + " " + z, true);
+	}
+
+	public static void beginGoto(int x, int y, int z, String label, boolean clearTour) {
 		job = Job.GOTO;
 		gotoTarget = new BlockPos(x, y, z);
-		command = "goto " + x + " " + y + " " + z;
+		gotoLabel = label == null || label.isEmpty() ? ("goto " + x + " " + y + " " + z) : label;
+		command = gotoLabel;
 		plannedFor = null;
+		skipPathFor = null;
+		headingTicks = 0;
 		replanCount = 0;
 		lastError = "";
+		if (clearTour) {
+			tour.clear();
+		}
 		PathFollower.clear();
 		PathPlanner.cancel();
 		setState(EngineState.PLANNING);
+	}
+
+	public static void beginTour(List<BlockPos> stops, String label) {
+		tour.clear();
+		if (stops == null || stops.isEmpty()) {
+			return;
+		}
+		for (int i = 1; i < stops.size(); i++) {
+			tour.addLast(stops.get(i));
+		}
+		BlockPos first = stops.get(0);
+		beginGoto(first.getX(), first.getY(), first.getZ(), label, false);
+	}
+
+	private static boolean advanceTour(Minecraft mc) {
+		if (tour.isEmpty()) {
+			return false;
+		}
+		BlockPos next = tour.pollFirst();
+		if (next == null) {
+			return false;
+		}
+		beginGoto(next.getX(), next.getY(), next.getZ(), "tour " + next.getX() + " " + next.getZ(), false);
+		return true;
 	}
 
 	public static void pause() {
@@ -294,8 +355,11 @@ public final class MineEngine {
 		job = Job.NONE;
 		command = "";
 		gotoTarget = null;
+		gotoLabel = "";
 		plannedFor = null;
 		skipPathFor = null;
+		tour.clear();
+		headingTicks = 0;
 		replanCount = 0;
 		planTicks = 0;
 		noProgress = 0;

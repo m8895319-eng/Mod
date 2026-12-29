@@ -25,6 +25,11 @@ class CommandParserTest {
 		assertTrue(CommandParser.suggest(".st").contains(".stop"));
 		assertTrue(CommandParser.parse(".xray").ok());
 		assertTrue(CommandParser.suggest(".xr").contains(".xray"));
+		assertTrue(CommandParser.parse(".goto Home").ok());
+		assertTrue(CommandParser.parse(".tour").ok());
+		assertTrue(CommandParser.parse(".wp").ok());
+		assertFalse(CommandParser.coords(CommandParser.parse(".goto Home").args));
+		assertTrue(CommandParser.coords(CommandParser.parse(".goto 10 64 -4").args));
 		assertEquals("debris", CommandParser.oreName("ancient_debris"));
 	}
 }

@@ -120,6 +120,17 @@ class PathFinderTest {
 	}
 
 	@Test
+	void clampsFarGoalOntoGridEdge() {
+		PathGrid g = floor(8, 4, 8);
+		PathPos c = PathFinder.clampGoal(g, new PathPos(100, 1, 3));
+		assertEquals(7, c.x);
+		assertEquals(1, c.y);
+		assertEquals(3, c.z);
+		PathPos inside = PathFinder.clampGoal(g, new PathPos(2, 1, 2));
+		assertEquals(2, inside.x);
+	}
+
+	@Test
 	void neverRevisitsForever() {
 		PathGrid g = floor(16, 4, 16);
 		PathResult r = PathFinder.find(g, new PathPos(1, 1, 1), new PathPos(12, 1, 12), new PathLimits(8000, 50, 256));
