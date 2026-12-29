@@ -13,6 +13,7 @@ public final class ModKeyMappings {
 	public static KeyMapping pause;
 	public static KeyMapping toggleHud;
 	public static KeyMapping toggleEsp;
+	public static KeyMapping toggleXray;
 
 	private ModKeyMappings() {
 	}
@@ -53,6 +54,12 @@ public final class ModKeyMappings {
 			"key.minepilot.esp",
 			InputConstants.Type.KEYBOARD,
 			InputConstants.KEY_O,
+			CATEGORY
+		));
+		toggleXray = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.minepilot.xray",
+			InputConstants.Type.KEYBOARD,
+			InputConstants.KEY_X,
 			CATEGORY
 		));
 	}

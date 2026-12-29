@@ -50,6 +50,8 @@ public final class MinePilotConfig {
 	public int pathMaxMs = 40;
 	public boolean pathSprint = true;
 
+	public boolean xrayEnabled = false;
+
 	public boolean espEnabled = false;
 	public boolean espOutlines = true;
 	public boolean espTracers = true;

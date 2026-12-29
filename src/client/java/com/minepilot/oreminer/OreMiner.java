@@ -6,6 +6,7 @@ import com.minepilot.core.Safety;
 import com.minepilot.core.SessionStats;
 import com.minepilot.logic.MineMode;
 import com.minepilot.logic.OreKind;
+import com.minepilot.logic.OreScan;
 import com.minepilot.logic.PathingRules;
 import com.minepilot.logic.QuotaRules;
 import com.minepilot.logic.SearchStrategy;
@@ -43,7 +44,7 @@ public final class OreMiner {
 	private static final double PICKUP_RANGE = 1.25;
 	private static final int STUCK_TICKS = 90;
 	private static final int MAX_VISITED = 4096;
-	private static final int SCAN_BUDGET = 9000;
+	private static final int SCAN_BUDGET = 1800;
 	private static final int LOOT_TICKS = 24;
 
 	private static BlockPos target;
@@ -575,57 +576,47 @@ public final class OreMiner {
 		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 		int minY = level.getMinY() + 1;
 		int maxY = level.getMaxY() - 1;
-		int checks = 0;
-		BlockPos bestPos = null;
-		OreKind bestKind = null;
-		double bestScore = Double.NEGATIVE_INFINITY;
+		BlockPos[] bestPos = {null};
+		OreKind[] bestKind = {null};
+		double[] bestScore = {Double.NEGATIVE_INFINITY};
 		OreKind lastKind = lootType;
 
-		for (int r = 1; r <= radius && checks < SCAN_BUDGET; r++) {
-			for (int dx = -r; dx <= r && checks < SCAN_BUDGET; dx++) {
-				for (int dz = -r; dz <= r && checks < SCAN_BUDGET; dz++) {
-					for (int dy = -r; dy <= r; dy++) {
-						if (Math.max(Math.max(Math.abs(dx), Math.abs(dy)), Math.abs(dz)) != r) {
-							continue;
-						}
-						checks++;
-						int y = origin.getY() + dy;
-						if (y < minY || y > maxY) {
-							continue;
-						}
-						cursor.set(origin.getX() + dx, y, origin.getZ() + dz);
-						long key = cursor.asLong();
-						if (visited.contains(key) || failedUntil.containsKey(key)) {
-							continue;
-						}
-						BlockState state = level.getBlockState(cursor);
-						if (state.isAir()) {
-							continue;
-						}
-						OreKind type = OreLookup.of(state);
-						if (type == null || !config.isOreEnabled(type)) {
-							continue;
-						}
-						double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-						double score = TargetScore.score(strategy, config.getPriority(type), dist, dy);
-						if (strategy == SearchStrategy.VEIN && lastKind != null && type == lastKind) {
-							score += 80.0;
-						}
-						if (TargetScore.better(score, bestScore)) {
-							bestScore = score;
-							bestPos = cursor.immutable();
-							bestKind = type;
-						}
-					}
-				}
+		OreScan.shells(radius, SCAN_BUDGET, (dx, dy, dz) -> {
+			int y = origin.getY() + dy;
+			if (y < minY || y > maxY) {
+				return true;
 			}
-		}
+			cursor.set(origin.getX() + dx, y, origin.getZ() + dz);
+			long key = cursor.asLong();
+			if (visited.contains(key) || failedUntil.containsKey(key)) {
+				return true;
+			}
+			BlockState state = level.getBlockState(cursor);
+			if (state.isAir()) {
+				return true;
+			}
+			OreKind type = OreLookup.of(state);
+			if (type == null || !config.isOreEnabled(type)) {
+				return true;
+			}
+			double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			double score = TargetScore.score(strategy, config.getPriority(type), dist, dy);
+			if (strategy == SearchStrategy.VEIN && lastKind != null && type == lastKind) {
+				score += 80.0;
+			}
+			if (TargetScore.better(score, bestScore[0])) {
+				bestScore[0] = score;
+				bestPos[0] = cursor.immutable();
+				bestKind[0] = type;
+			}
+			return true;
+		});
 
 		if (visited.size() > MAX_VISITED) {
 			visited.clear();
 		}
-		target = bestPos;
-		targetType = bestKind;
+		target = bestPos[0];
+		targetType = bestKind[0];
 	}
 
 	private static boolean canMineOre(LocalPlayer player, ClientLevel level, BlockPos pos) {

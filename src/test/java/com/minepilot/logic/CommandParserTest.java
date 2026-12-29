@@ -23,6 +23,8 @@ class CommandParserTest {
 		assertTrue(CommandParser.isCommand(".help"));
 		assertFalse(CommandParser.isCommand("hello"));
 		assertTrue(CommandParser.suggest(".st").contains(".stop"));
+		assertTrue(CommandParser.parse(".xray").ok());
+		assertTrue(CommandParser.suggest(".xr").contains(".xray"));
 		assertEquals("debris", CommandParser.oreName("ancient_debris"));
 	}
 }

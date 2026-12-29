@@ -7,6 +7,7 @@ import com.minepilot.gui.MinePilotScreen;
 import com.minepilot.logic.CommandParser;
 import com.minepilot.logic.MineMode;
 import com.minepilot.logic.OreKind;
+import com.minepilot.xray.Xray;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -84,6 +85,11 @@ public final class CommandHandler {
 				yield Component.translatable("minepilot.cmd.vein").getString();
 			}
 			case "mine" -> mine(mc, p.args[0]);
+			case "xray" -> {
+				boolean on = !MinePilotConfig.INSTANCE.xrayEnabled;
+				Xray.setEnabled(mc, on);
+				yield Component.translatable(on ? "minepilot.notify.xray.on" : "minepilot.notify.xray.off").getString();
+			}
 			default -> Component.translatable("minepilot.cmd.err.unknown").getString();
 		};
 	}

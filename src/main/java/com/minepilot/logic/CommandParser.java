@@ -44,7 +44,7 @@ public final class CommandParser {
 		System.arraycopy(parts, 1, args, 0, args.length);
 		return switch (name) {
 			case "goto" -> parseGoto(name, args);
-			case "stop", "pause", "resume", "cancel", "status", "help", "settings", "veinmine" ->
+			case "stop", "pause", "resume", "cancel", "status", "help", "settings", "veinmine", "xray" ->
 				new Parsed(name, args, null);
 			case "mine" -> parseMine(args);
 			case "profile" -> args.length == 0
@@ -107,7 +107,7 @@ public final class CommandParser {
 		p = p.toLowerCase(Locale.ROOT);
 		String[] cmds = {
 			"goto", "stop", "pause", "resume", "cancel",
-			"mine", "veinmine", "status", "help", "settings", "profile"
+			"mine", "veinmine", "status", "help", "settings", "profile", "xray"
 		};
 		List<String> out = new ArrayList<>();
 		for (String c : cmds) {

@@ -104,33 +104,10 @@ public final class MineEngine {
 			skipPathFor = null;
 			return;
 		}
-		if (skipPathFor != null && !skipPathFor.equals(target)) {
-			skipPathFor = null;
-		}
-		maybePlan(mc, player, target);
-		PathResult ready = PathPlanner.takeReady();
-		if (ready != null) {
-			handlePlan(ready, target);
-		}
-		if (PathPlanner.busy()) {
-			planTicks++;
-			if (WatchdogRules.planningTooLong(planTicks, WatchdogRules.defaultPlanTicks())) {
-				PathPlanner.cancel();
-				planTicks = 0;
-				setState(EngineState.NAVIGATING);
-			} else {
-				setState(EngineState.PLANNING);
-			}
-		} else if (PathFollower.active()) {
-			setState(EngineState.NAVIGATING);
+		if (OreMiner.collecting()) {
+			setState(EngineState.COLLECTING);
 		} else if (OreMiner.isBusy()) {
 			setState(EngineState.MINING);
-		}
-
-		if (!OreMiner.mining() && !OreMiner.collecting()) {
-			watchProgress(player, target);
-		} else {
-			noProgress = 0;
 		}
 	}
 
@@ -188,8 +165,8 @@ public final class MineEngine {
 			return;
 		}
 		MinePilotConfig c = MinePilotConfig.INSTANCE;
-		int r = Math.min(20, Math.max(12, c.searchRadius));
-		var grid = WorldScanner.capture(mc.level, player.blockPosition(), r, 8, 8);
+		int r = Math.min(12, Math.max(8, c.searchRadius));
+		var grid = WorldScanner.capture(mc.level, player.blockPosition(), r, 6, 6);
 		PathPos start = new PathPos(player.blockPosition().getX(), player.blockPosition().getY(), player.blockPosition().getZ());
 		PathPos goal = new PathPos(target.getX(), target.getY(), target.getZ());
 		PathPlanner.request(grid, start, goal, new PathLimits(c.pathMaxNodes, c.pathMaxMs, 256));
@@ -269,6 +246,8 @@ public final class MineEngine {
 		replanCount = 0;
 		skipPathFor = null;
 		plannedFor = null;
+		PathFollower.clear();
+		PathPlanner.cancel();
 		setState(EngineState.SEARCHING);
 	}
 

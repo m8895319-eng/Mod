@@ -13,6 +13,7 @@ import com.minepilot.logic.OreKind;
 import com.minepilot.logic.SearchStrategy;
 import com.minepilot.oreminer.OreMiner;
 import com.minepilot.toolmanager.ToolManager;
+import com.minepilot.xray.Xray;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -223,6 +224,13 @@ public final class MinePilotScreen extends Screen {
 			MinePilotConfig.save();
 		});
 		row += 18;
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.xray.enable"), c.xrayEnabled, mx, my, () -> {
+			Minecraft mc = minecraft;
+			if (mc != null) {
+				Xray.setEnabled(mc, !c.xrayEnabled);
+			}
+		});
+		row += 18;
 		toggleRow(g, font, x, row, w, Texts.t("minepilot.esp.finder"), c.espFinder, mx, my, () -> {
 			c.espFinder = !c.espFinder;
 			MinePilotConfig.save();
@@ -279,6 +287,13 @@ public final class MinePilotScreen extends Screen {
 				OreEsp.reset();
 			}
 			MinePilotConfig.save();
+		});
+		row += 16;
+		toggleRow(g, font, x, row, w, Texts.t("minepilot.xray.enable"), c.xrayEnabled, mx, my, () -> {
+			Minecraft mc = minecraft;
+			if (mc != null) {
+				Xray.setEnabled(mc, !c.xrayEnabled);
+			}
 		});
 		row += 16;
 		toggleRow(g, font, x, row, w, Texts.t("minepilot.esp.outlines"), c.espOutlines, mx, my, () -> {
@@ -698,6 +713,8 @@ public final class MinePilotScreen extends Screen {
 		keyRow(g, font, x, row, w, Texts.t("minepilot.settings.key_pause"), ModKeyMappings.pause);
 		row += 12;
 		keyRow(g, font, x, row, w, Texts.t("minepilot.settings.key_hud"), ModKeyMappings.toggleHud);
+		row += 12;
+		keyRow(g, font, x, row, w, Texts.t("minepilot.settings.key_xray"), ModKeyMappings.toggleXray);
 	}
 
 	private void profileChip(GuiGraphicsExtractor g, Font font, int x, int y, int w, int mx, int my, String label, String id) {

@@ -9,6 +9,7 @@ import com.minepilot.input.ModKeyMappings;
 import com.minepilot.oreminer.OreMiner;
 import com.minepilot.safety.SafetyEngine;
 import com.minepilot.toolmanager.ToolManager;
+import com.minepilot.xray.Xray;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -45,6 +46,7 @@ public final class AutomationController {
 			SafetyEngine.reset();
 			paused = false;
 			lastDimension = dimensionId(mc);
+			Xray.sync(mc);
 		}
 		wasInWorld = inWorld;
 
@@ -150,6 +152,7 @@ public final class AutomationController {
 	public static boolean anyEnabled() {
 		return MinePilotConfig.INSTANCE.oreMinerEnabled
 			|| MinePilotConfig.INSTANCE.autoClickerEnabled
+			|| MinePilotConfig.INSTANCE.xrayEnabled
 			|| MineEngine.job() != MineEngine.Job.NONE;
 	}
 
@@ -246,6 +249,11 @@ public final class AutomationController {
 			}
 			notify(mc, on ? "minepilot.notify.esp.on" : "minepilot.notify.esp.off");
 		}
+		while (ModKeyMappings.toggleXray.consumeClick()) {
+			boolean on = !MinePilotConfig.INSTANCE.xrayEnabled;
+			Xray.setEnabled(mc, on);
+			notify(mc, on ? "minepilot.notify.xray.on" : "minepilot.notify.xray.off");
+		}
 	}
 
 	private static BlockState lookingBlock(Minecraft mc) {
@@ -297,6 +305,9 @@ public final class AutomationController {
 		}
 		if (MinePilotConfig.INSTANCE.espEnabled) {
 			return Component.translatable("minepilot.dash.esp").getString();
+		}
+		if (MinePilotConfig.INSTANCE.xrayEnabled) {
+			return Component.translatable("minepilot.dash.xray").getString();
 		}
 		return Component.translatable("minepilot.status.idle").getString();
 	}

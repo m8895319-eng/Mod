@@ -3,6 +3,7 @@ package com.minepilot.esp;
 import com.minepilot.config.MinePilotConfig;
 import com.minepilot.logic.EspRules;
 import com.minepilot.logic.OreKind;
+import com.minepilot.logic.OreScan;
 import com.minepilot.oreminer.OreLookup;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -19,7 +20,7 @@ import java.util.List;
  * Cached, budgeted scan of client-known ore blocks. No unloaded-chunk claims.
  */
 public final class OreEsp {
-	private static final int SCAN_BUDGET = 12000;
+	private static final int SCAN_BUDGET = 2500;
 	private static final Hit[] EMPTY = new Hit[0];
 
 	private static Hit[] published = EMPTY;
@@ -99,38 +100,28 @@ public final class OreEsp {
 		int maxY = level.getMaxY() - 1;
 		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 		List<Hit> found = new ArrayList<>(Math.min(64, cap));
-		int checks = 0;
 
-		for (int r = 1; r <= radius && checks < SCAN_BUDGET && found.size() < cap; r++) {
-			for (int dx = -r; dx <= r && checks < SCAN_BUDGET && found.size() < cap; dx++) {
-				for (int dz = -r; dz <= r && checks < SCAN_BUDGET && found.size() < cap; dz++) {
-					for (int dy = -r; dy <= r && found.size() < cap; dy++) {
-						if (Math.max(Math.max(Math.abs(dx), Math.abs(dy)), Math.abs(dz)) != r) {
-							continue;
-						}
-						checks++;
-						int y = origin.getY() + dy;
-						if (y < minY || y > maxY) {
-							continue;
-						}
-						cursor.set(origin.getX() + dx, y, origin.getZ() + dz);
-						BlockState state = level.getBlockState(cursor);
-						if (state.isAir()) {
-							continue;
-						}
-						OreKind kind = OreLookup.of(state);
-						if (kind == null) {
-							continue;
-						}
-						if (!EspRules.include(true, config.isEspOreEnabled(kind), true)) {
-							continue;
-						}
-						double dist = eyes.distanceTo(Vec3.atCenterOf(cursor));
-						found.add(new Hit(cursor.getX(), cursor.getY(), cursor.getZ(), kind, dist));
-					}
-				}
+		OreScan.shells(radius, SCAN_BUDGET, (dx, dy, dz) -> {
+			if (found.size() >= cap) {
+				return false;
 			}
-		}
+			int y = origin.getY() + dy;
+			if (y < minY || y > maxY) {
+				return true;
+			}
+			cursor.set(origin.getX() + dx, y, origin.getZ() + dz);
+			BlockState state = level.getBlockState(cursor);
+			if (state.isAir()) {
+				return true;
+			}
+			OreKind kind = OreLookup.of(state);
+			if (kind == null || !EspRules.include(true, config.isEspOreEnabled(kind), true)) {
+				return true;
+			}
+			double dist = eyes.distanceTo(Vec3.atCenterOf(cursor));
+			found.add(new Hit(cursor.getX(), cursor.getY(), cursor.getZ(), kind, dist));
+			return true;
+		});
 
 		found.sort(Comparator.comparingDouble(h -> h.dist));
 		int keep = EspRules.keepNearest(found.size(), cap);

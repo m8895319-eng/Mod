@@ -3,7 +3,7 @@
 	"id": "minepilot",
 	"version": "${version}",
 	"name": "MinePilot",
-	"description": "MinePilot 3.0.0-RC1 — автономный добывающий движок с A* и командами .goto/.mine. Только одиночная игра.",
+	"description": "MinePilot 3.1.0 — X-ray, автономная добыча без лагов, A* и команды .goto/.mine/.xray. Только одиночная игра.",
 	"authors": [
 		"MinePilot"
 	],
@@ -21,6 +21,9 @@
 			"com.minepilot.client.MinePilotClient"
 		]
 	},
+	"mixins": [
+		"minepilot.client.mixins.json"
+	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",

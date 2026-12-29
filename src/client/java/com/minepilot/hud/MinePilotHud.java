@@ -35,7 +35,8 @@ public final class MinePilotHud {
 		boolean minerOn = config.oreMinerEnabled;
 		boolean clickerOn = config.autoClickerEnabled;
 		boolean espOn = config.espEnabled;
-		boolean active = minerOn || clickerOn || espOn || MineEngine.job() != MineEngine.Job.NONE;
+		boolean xrayOn = config.xrayEnabled;
+		boolean active = minerOn || clickerOn || espOn || xrayOn || MineEngine.job() != MineEngine.Job.NONE;
 		if (!active && !AutomationController.paused) {
 			return;
 		}
