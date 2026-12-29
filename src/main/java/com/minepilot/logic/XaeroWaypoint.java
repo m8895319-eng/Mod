@@ -141,13 +141,13 @@ public final class XaeroWaypoint {
 			return "";
 		}
 		String s = raw.toLowerCase(Locale.ROOT);
-		if (s.contains("nether")) {
+		if (s.contains("nether") || s.contains("%-1")) {
 			return "nether";
 		}
-		if (s.contains("the_end") || s.contains("theend") || s.contains("%1") || s.endsWith("end")) {
+		if (s.contains("the_end") || s.contains("theend") || s.contains("dim%1") || s.equals("end")) {
 			return "end";
 		}
-		if (s.contains("overworld") || s.contains("%0") || s.contains("dim%0")) {
+		if (s.contains("overworld") || s.contains("%0") || s.equals("0")) {
 			return "overworld";
 		}
 		return s.replace("dim%", "").replace('$', ':');
